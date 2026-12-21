@@ -1,0 +1,442 @@
+{
+ "updated": "2027-01-10",
+ "trip": {
+  "start": "2026-12-29",
+  "end": "2027-01-17"
+ },
+ "now": {
+  "place": "Chiang Mai",
+  "country": "Thailand",
+  "ll": [
+   18.79,
+   98.99
+  ],
+  "since": "2027-01-09"
+ },
+ "plan": [
+  {
+   "id": "arn",
+   "name": "Köpenhamn",
+   "ll": [
+    55.62,
+    12.65
+   ],
+   "from": "2026-12-29",
+   "to": "2026-12-29",
+   "legs": []
+  },
+  {
+   "id": "phu",
+   "name": "Phuket",
+   "ll": [
+    7.82,
+    98.299
+   ],
+   "from": "2026-12-30",
+   "to": "2027-01-02",
+   "legs": [
+    {
+     "m": "plane",
+     "p": [
+      [
+       55.62,
+       12.65
+      ],
+      [
+       8.113,
+       98.317
+      ]
+     ],
+     "arc": 1
+    },
+    {
+     "m": "car",
+     "p": [
+      [
+       8.113,
+       98.317
+      ],
+      [
+       8.02,
+       98.33
+      ],
+      [
+       7.9,
+       98.35
+      ],
+      [
+       7.82,
+       98.299
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lan",
+   "name": "Koh Lanta",
+   "ll": [
+    7.605,
+    99.035
+   ],
+   "from": "2027-01-02",
+   "to": "2027-01-06",
+   "legs": [
+    {
+     "m": "car",
+     "p": [
+      [
+       7.82,
+       98.299
+      ],
+      [
+       7.845,
+       98.335
+      ],
+      [
+       7.857,
+       98.405
+      ]
+     ]
+    },
+    {
+     "m": "boat",
+     "p": [
+      [
+       7.857,
+       98.405
+      ],
+      [
+       7.74,
+       98.62
+      ],
+      [
+       7.68,
+       98.8
+      ],
+      [
+       7.653,
+       99.04
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kra",
+   "name": "Krabi",
+   "ll": [
+    8.032,
+    98.823
+   ],
+   "from": "2027-01-06",
+   "to": "2027-01-09",
+   "legs": [
+    {
+     "m": "bus",
+     "p": [
+      [
+       7.605,
+       99.035
+      ],
+      [
+       7.653,
+       99.04
+      ],
+      [
+       7.7,
+       99.1
+      ],
+      [
+       7.93,
+       99.15
+      ],
+      [
+       8.06,
+       98.93
+      ],
+      [
+       8.032,
+       98.823
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cnx",
+   "name": "Chiang Mai",
+   "ll": [
+    18.788,
+    98.987
+   ],
+   "from": "2027-01-09",
+   "to": "2027-01-12",
+   "legs": [
+    {
+     "m": "car",
+     "p": [
+      [
+       8.032,
+       98.823
+      ],
+      [
+       8.07,
+       98.9
+      ],
+      [
+       8.099,
+       98.986
+      ]
+     ]
+    },
+    {
+     "m": "plane",
+     "p": [
+      [
+       8.099,
+       98.986
+      ],
+      [
+       18.767,
+       98.963
+      ]
+     ],
+     "arc": 1
+    }
+   ]
+  },
+  {
+   "id": "bkk",
+   "name": "Bangkok",
+   "ll": [
+    13.748,
+    100.5
+   ],
+   "from": "2027-01-12",
+   "to": "2027-01-15",
+   "legs": [
+    {
+     "m": "plane",
+     "p": [
+      [
+       18.767,
+       98.963
+      ],
+      [
+       13.69,
+       100.75
+      ]
+     ],
+     "arc": 1
+    },
+    {
+     "m": "train",
+     "p": [
+      [
+       13.69,
+       100.75
+      ],
+      [
+       13.73,
+       100.75
+      ],
+      [
+       13.757,
+       100.535
+      ],
+      [
+       13.748,
+       100.5
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "nai",
+   "name": "Phuket – Nai Yang",
+   "ll": [
+    8.09,
+    98.298
+   ],
+   "from": "2027-01-15",
+   "to": "2027-01-17",
+   "legs": [
+    {
+     "m": "train",
+     "p": [
+      [
+       13.748,
+       100.5
+      ],
+      [
+       13.757,
+       100.535
+      ],
+      [
+       13.73,
+       100.75
+      ],
+      [
+       13.69,
+       100.75
+      ]
+     ]
+    },
+    {
+     "m": "plane",
+     "p": [
+      [
+       13.69,
+       100.75
+      ],
+      [
+       8.113,
+       98.317
+      ]
+     ],
+     "arc": 1
+    },
+    {
+     "m": "car",
+     "p": [
+      [
+       8.113,
+       98.317
+      ],
+      [
+       8.09,
+       98.298
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "home",
+   "name": "Hemma igen",
+   "ll": [
+    59.65,
+    17.92
+   ],
+   "from": "2027-01-17",
+   "to": "2027-01-17",
+   "legs": [
+    {
+     "m": "car",
+     "p": [
+      [
+       8.09,
+       98.298
+      ],
+      [
+       8.113,
+       98.317
+      ]
+     ]
+    },
+    {
+     "m": "plane",
+     "p": [
+      [
+       8.113,
+       98.317
+      ],
+      [
+       59.65,
+       17.92
+      ]
+     ],
+     "arc": 1
+    }
+   ]
+  }
+ ],
+ "posts": [
+  {
+   "date": "2026-12-31",
+   "place": "Phuket",
+   "country": "Thailand",
+   "ll": [
+    7.82,
+    98.3
+   ],
+   "title": "Gott nytt år!",
+   "text": "Framme! Fötterna i sanden och raketer över havet.",
+   "photos": [
+    {
+     "src": "https://commons.wikimedia.org/wiki/Special:FilePath/Beautiful_Sunset_on_Promthep_Cape%2C_Phuket_island%2C_Thailand.jpg?width=1280",
+     "cap": "Årets sista solnedgång"
+    },
+    {
+     "src": "https://commons.wikimedia.org/wiki/Special:FilePath/Kata_Beach1.jpg?width=1280",
+     "cap": "Stranden"
+    }
+   ]
+  },
+  {
+   "date": "2027-01-04",
+   "place": "Koh Lanta",
+   "country": "Thailand",
+   "ll": [
+    7.61,
+    99.04
+   ],
+   "title": "Dag vid fyren",
+   "text": "Körde ner till nationalparken och badade hela eftermiddagen.",
+   "photos": [
+    {
+     "src": "https://commons.wikimedia.org/wiki/Special:FilePath/Lighthouse_in_Mu_Ko_Lanta_NP_%281%29.jpg?width=1280",
+     "cap": "Fyren"
+    },
+    {
+     "src": "https://commons.wikimedia.org/wiki/Special:FilePath/Beach_koh_rok_yai%2C_Thailand_-_Strand_%2820102055926%29.jpg?width=1280",
+     "cap": "Koh Rok"
+    }
+   ]
+  },
+  {
+   "date": "2027-01-07",
+   "place": "Krabi",
+   "country": "Thailand",
+   "ll": [
+    8.03,
+    98.82
+   ],
+   "title": "Långsvansbåt till Railay",
+   "text": "Klipporna är ännu större i verkligheten.",
+   "photos": [
+    {
+     "src": "https://commons.wikimedia.org/wiki/Special:FilePath/Railay_Beach_Limestone_Cliffs.jpg?width=1280",
+     "cap": "Railay"
+    },
+    {
+     "src": "https://commons.wikimedia.org/wiki/Special:FilePath/Phra_Nang_beach_1.jpg?width=1280",
+     "cap": "Phra Nang"
+    }
+   ]
+  },
+  {
+   "date": "2027-01-10",
+   "place": "Chiang Mai",
+   "country": "Thailand",
+   "ll": [
+    18.79,
+    98.99
+   ],
+   "title": "Söndagsmarknad",
+   "text": "Åt khao soi två gånger samma dag.",
+   "photos": [
+    {
+     "src": "https://commons.wikimedia.org/wiki/Special:FilePath/Night_Market_Chiang_Mai.jpg?width=1280",
+     "cap": "Marknaden"
+    },
+    {
+     "src": "https://commons.wikimedia.org/wiki/Special:FilePath/Wat_Phra_That_Doi_Suthep%2C_January_2025_%282%29.jpg?width=1280",
+     "cap": "Doi Suthep"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thailand 2027 · Resan på kartan</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400..700&family=DM+Sans:wght@400;500;700&family=Caveat:wght@600&display=swap">
+<style>
+/*
+VOICE: en reseberättelse som spelas upp – filmisk, varm, konkret.
+IDEA: en resefilm på en satellitkarta: kameran flyger, lutar och svänger; fordonen kör rutten.
+PICTURE: hela skärmen är kartan i 3D-lutning; ett fordon ritar spåret; restid och pris dyker upp för varje sträcka.
+COLOUR and TYPE: djuphav #0B2A3A, sand #F4EEE2, korall #FF7A50, turkos #3CCFC0; Oswald + DM Sans + Caveat.
+LAYOUT: karta i bakgrunden, sträck-kort uppe till vänster, stopp-kort nere till vänster (bottenark på mobil), kontroller nertill.
+*/
+:root{--ocean:#0B2A3A;--sand:#F4EEE2;--coral:#FF7A50;--teal:#3CCFC0;--mist:#BFD8D5;--panel:rgba(11,42,58,.94)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#06161F;color:var(--sand);font:16px/1.5 'DM Sans',Arial,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:'Oswald',Tahoma,sans-serif;font-weight:600;margin:0;line-height:1.05;text-wrap:balance}
+#map{position:fixed;inset:0;display:block;background:#0A2230}
+
+/* top bar */
+.top{position:fixed;left:0;right:0;top:0;z-index:10;display:flex;align-items:center;gap:10px;padding:12px max(2vw,12px);background:linear-gradient(180deg,rgba(6,22,31,.8),rgba(6,22,31,0));pointer-events:none}
+.top>*{pointer-events:auto}
+.brand{font:600 20px 'Oswald',Tahoma,sans-serif;letter-spacing:.02em;white-space:nowrap}
+.pill{color:var(--sand);text-decoration:none;font-weight:700;font-size:14px;background:rgba(11,42,58,.85);padding:9px 14px;border-radius:999px;white-space:nowrap;border:0;cursor:pointer;font-family:inherit;min-height:40px;display:inline-flex;align-items:center}
+.sp{flex:1}
+
+/* leg panel */
+.leg{position:fixed;left:max(2vw,14px);top:66px;z-index:9;width:min(400px,calc(100vw - 28px));background:var(--panel);border-radius:18px;padding:14px 16px 14px;box-shadow:0 18px 40px -16px rgba(0,0,0,.7);opacity:0;transform:translateY(-10px);transition:opacity .4s,transform .5s cubic-bezier(.2,.7,.2,1);pointer-events:none}
+.leg.show{opacity:1;transform:none;pointer-events:auto}
+.leg .row{display:flex;align-items:center;gap:12px}
+.leg .ic{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;flex:none}
+.leg .ic svg{width:24px;height:24px}
+.leg .k{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--teal)}
+.leg h3{font-size:21px;margin-top:1px}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.fact{background:#123B4F;border-radius:10px;padding:6px 10px;font-size:14px;line-height:1.3}
+.fact b{display:block;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mist);font-weight:700}
+.howto{margin-top:10px;font-size:13.5px;color:#E3EEEC;border-left:3px solid #E8B04A;padding:2px 0 2px 10px}
+.howto b{color:#F4EEE2}
+.legsteps{display:flex;gap:6px;margin-top:10px}
+.legsteps i{height:4px;flex:1;border-radius:2px;background:#2A5568}
+.legsteps i.on{background:var(--coral)}
+.legsteps i.done{background:#FFB38A}
+
+/* vehicle + pins */
+.veh{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--c);border:3px solid #F4EEE2;box-shadow:0 4px 10px rgba(0,0,0,.45);will-change:transform}
+.veh svg{width:26px;height:26px}
+.pinw{display:flex;align-items:center;gap:6px;cursor:pointer}
+.pin{width:16px;height:16px;border-radius:50%;background:var(--coral);border:3px solid #F4EEE2;flex:none}
+.pin.now{background:var(--teal);animation:pulse 1.6s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(60,207,192,.7)}100%{box-shadow:0 0 0 18px rgba(60,207,192,0)}}
+.plab{background:rgba(11,42,58,.9);color:#F4EEE2;border-radius:8px;font:700 12px 'DM Sans',Arial;padding:3px 8px;white-space:nowrap;display:none}
+.pinw.now .plab{display:block}
+
+/* stop card */
+.card{position:fixed;left:max(2vw,14px);bottom:88px;z-index:9;width:min(420px,calc(100vw - 28px));background:var(--panel);border-radius:22px;overflow:hidden;box-shadow:0 24px 60px -20px rgba(0,0,0,.75);opacity:0;transform:translateY(24px);transition:opacity .5s,transform .6s cubic-bezier(.2,.7,.2,1);pointer-events:none;max-height:calc(100svh - 170px);display:flex;flex-direction:column}
+.card.show{opacity:1;transform:none;pointer-events:auto}
+.card figure{margin:0;position:relative;aspect-ratio:16/9;background:#173E52;flex:none;overflow:hidden}
+.card figure img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:kb 10s ease-out both}
+@keyframes kb{from{transform:scale(1.14)}to{transform:scale(1)}}
+.card figcaption{position:absolute;right:8px;bottom:6px;font-size:10px}
+.card figcaption a{color:#F4EEE2;text-decoration:none;background:rgba(6,22,31,.6);padding:2px 6px;border-radius:5px}
+.card .body{padding:14px 20px 18px;overflow:auto}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--teal);margin:0 0 2px}
+.hand{font-family:'Caveat',cursive;font-size:26px;color:#FF9A76;margin:0;transform:rotate(-2deg);transform-origin:left}
+.card h2{font-size:30px;margin:2px 0 8px}
+.card p.lead{color:var(--mist);margin:0 0 10px;font-size:15px}
+.card ul{margin:0;padding-left:20px;font-size:15px}
+.card li{margin-bottom:4px}
+.card .route{margin:12px 0 0;font-size:13px;color:#E3EEEC;background:#123B4F;border-radius:12px;padding:9px 12px}
+
+/* controls */
+.ctrl{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:10;display:flex;align-items:center;gap:8px;background:var(--panel);border-radius:999px;padding:8px;box-shadow:0 12px 30px -12px rgba(0,0,0,.6);max-width:calc(100vw - 20px)}
+.ctrl button{width:44px;height:44px;border-radius:50%;border:0;background:#173E52;color:var(--sand);display:grid;place-items:center;cursor:pointer;flex:none}
+.ctrl button.play{background:var(--coral);color:#0E2A38;width:52px;height:52px}
+.ctrl button svg{width:20px;height:20px}
+button:focus-visible,a:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.dots{display:flex;gap:5px;padding:0 6px;overflow-x:auto;scrollbar-width:none}
+.dots button{width:12px;height:12px;min-width:12px;padding:0;border-radius:50%;background:#3F5F70}
+.dots button.done{background:#FFB38A}
+.dots button.on{background:var(--teal);transform:scale(1.35)}
+.ctrl .speed{white-space:nowrap;width:auto;font:700 13px 'DM Sans',Arial;color:var(--mist);background:#173E52;border:0;border-radius:999px;padding:0 12px;height:36px;cursor:pointer}
+
+/* intro */
+.intro{position:fixed;inset:0;z-index:20;display:grid;place-items:center;text-align:center;padding:24px;background:#06161F;transition:opacity .9s}
+.intro.hide{opacity:0;pointer-events:none}
+.intro img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55;animation:kb 20s ease-out both}
+.intro .in{position:relative;max-width:760px}
+.intro h1{font-size:clamp(60px,12vw,140px);letter-spacing:.01em;margin:6px 0 12px}
+.intro p{color:#F7DCC8;font-size:clamp(16px,2.2vw,20px);margin:0 auto;max-width:600px}
+.intro .eyebrow{color:#FFD7A8;font-size:14px}
+.start{margin-top:26px;border:0;cursor:pointer;background:var(--coral);color:#0E2A38;font:700 18px 'DM Sans',Arial;padding:16px 30px;border-radius:999px;min-height:54px}
+.intro .alt{display:inline-block;margin-top:14px;color:#F4EEE2;font-weight:700}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 16px;margin-top:22px;font-size:14px;color:var(--mist)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.fine{font-size:12px!important;color:#BFD8D5!important;margin-top:16px!important}
+
+
+/* arrival scene: full screen */
+.dim{display:none}
+.scene{position:fixed;inset:0;z-index:8;background:#06161F;opacity:0;transition:opacity 1.2s ease;pointer-events:none;overflow:hidden}
+.scene.show{opacity:1;pointer-events:auto}
+.stage{position:absolute;inset:0;overflow:hidden;background:#06161F}
+.stage #yt,.stage iframe{position:absolute;top:50%;left:50%;width:max(100vw,177.78vh);height:max(56.25vw,100vh);transform:translate(-50%,-50%);border:0;pointer-events:none}
+.stage .ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.4s}
+.stage .ph.on{opacity:1;animation:kb2 9s ease-out both}
+@keyframes kb2{from{transform:scale(1.18) translate(1.5%,1%)}to{transform:scale(1.02)}}
+.stage:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(6,22,31,.72) 0,rgba(6,22,31,.15) 45%,rgba(6,22,31,0) 70%),linear-gradient(0deg,rgba(6,22,31,.75) 0,rgba(6,22,31,0) 35%),linear-gradient(180deg,rgba(6,22,31,.55) 0,rgba(6,22,31,0) 18%)}
+.stage .cap{position:absolute;right:max(2vw,14px);bottom:170px;z-index:2;font:600 clamp(22px,3vw,40px)/1.1 'Oswald',Tahoma,sans-serif;text-shadow:0 2px 16px rgba(0,0,0,.6);max-width:46vw;text-align:right}
+.stage .cred{position:absolute;right:max(2vw,14px);bottom:150px;z-index:2;font-size:11px}
+.stage .cred a{color:#F4EEE2;text-decoration:none;background:rgba(6,22,31,.55);padding:2px 7px;border-radius:5px}
+.sound{position:absolute;right:max(2vw,14px);top:70px;z-index:3;border:0;background:rgba(6,22,31,.7);color:#F4EEE2;font:700 14px 'DM Sans',Arial;border-radius:999px;padding:9px 14px;cursor:pointer;min-height:40px}
+.thumbs{position:absolute;right:max(2vw,14px);bottom:86px;z-index:3;display:flex;gap:8px;max-width:calc(100vw - 480px);overflow-x:auto;scrollbar-width:none;padding:4px}
+.thumbs button{flex:none;width:104px;height:58px;border-radius:10px;border:2px solid rgba(244,238,226,.35);padding:0;overflow:hidden;position:relative;cursor:pointer;background:#173E52;color:#F4EEE2;font:700 12px 'DM Sans',Arial}
+.thumbs button.on{border-color:var(--coral)}
+.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.thumbs span{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(0deg,rgba(6,22,31,.85),rgba(6,22,31,0));font-size:10.5px;padding:10px 5px 3px;text-align:left;line-height:1.15}
+.thumbs .vid{display:grid;place-items:center;background:#FF7A50;color:#0E2A38;font-size:13px;border-color:#FF7A50}
+body.at .card{background:rgba(11,42,58,.88)}
+body.at .top{background:none}
+@media(max-width:700px){
+.thumbs{left:10px;right:10px;max-width:none;top:112px;bottom:auto}
+.thumbs button{width:84px;height:48px}
+.stage .cap{left:12px;right:12px;top:172px;bottom:auto;text-align:left;max-width:none;font-size:24px}
+.stage .cred{left:12px;right:auto;top:206px;bottom:auto}
+.sound{top:62px;right:10px}
+.stage:after{background:linear-gradient(180deg,rgba(6,22,31,.6) 0,rgba(6,22,31,0) 32%),linear-gradient(0deg,rgba(6,22,31,.8) 0,rgba(6,22,31,0) 50%)}
+body.at .card{max-height:34svh}
+body.at .card p.lead{display:none}
+}
+@media(max-width:700px){
+.ctrl .speed{display:none}
+#follow{font-size:12px;padding:8px 10px}
+.brand{display:none}
+.leg{top:60px;left:10px;right:10px;width:auto;padding:12px 14px}
+.leg h3{font-size:18px}
+.fact{font-size:13px}
+.howto{font-size:12.5px}
+.card{left:10px;right:10px;width:auto;bottom:80px;max-height:44svh}
+.card figure{aspect-ratio:21/9}
+.card h2{font-size:24px}
+.card ul{font-size:14px}
+.speed{display:none}
+}
+@media(prefers-reduced-motion:reduce){.card figure img,.intro img,.pin.now{animation:none}}
+.attr{position:fixed;right:10px;bottom:4px;z-index:3;margin:0;font-size:10px;color:rgba(244,238,226,.7);text-shadow:0 1px 3px #000;pointer-events:none}
+.load{width:min(320px,80%);height:4px;border-radius:4px;background:rgba(244,238,226,.18);margin:14px auto 6px;overflow:hidden}.load i{display:block;height:100%;width:0;background:#3CCFC0;transition:width .3s}
+.loadtxt{font-size:12px;opacity:.75;margin:0 0 8px}
+.stage .ph{will-change:opacity,transform}
+
+.planner{position:fixed;z-index:9;left:16px;top:64px;bottom:16px;width:400px;background:rgba(9,34,47,.95);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-radius:18px;color:#F4EEE2;overflow:auto;padding:16px 16px 24px;transform:translateX(-112%);transition:transform .5s cubic-bezier(.2,.8,.2,1);box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.planner.show{transform:none}
+body.planning .ctrl,body.planning .card,body.planning .leg,body.planning .scene{display:none}
+.ph{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.ph h2{margin:2px 0 8px;font-size:26px}
+.px{border:0;background:rgba(244,238,226,.12);color:#F4EEE2;width:40px;height:40px;border-radius:50%;font-size:24px;cursor:pointer}
+.psum{background:rgba(244,238,226,.07);border-radius:14px;padding:12px;margin-bottom:12px}
+.pbig b{display:block;font:700 30px/1.1 'Oswald',Tahoma,sans-serif}.pbig span,.pdays span{font-size:13px;opacity:.8}
+.pdays{margin-top:8px;padding:8px 10px;border-radius:10px}.pdays b{display:block;font-size:16px}
+.pdays.ok{background:rgba(60,207,192,.15)}.pdays.bad{background:rgba(255,122,80,.2)}
+.pbr{font-size:12px;opacity:.8;margin:8px 0 0;line-height:1.45}
+.pbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}.pbtns .start{margin:0;font-size:15px;padding:11px 18px;min-height:44px}
+.pmsg{font-size:12px;margin:8px 0 0;word-break:break-all;color:#3CCFC0}
+.plist{list-style:none;margin:0;padding:0}
+.pfix{font-size:13px;opacity:.75;padding:8px 2px}
+.pst{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:9px 8px;border-radius:12px;background:rgba(244,238,226,.06);margin:6px 0}
+.pst.off{opacity:.5}.pst label{display:flex;gap:10px;align-items:center;cursor:pointer;min-width:0}
+.pst input{width:20px;height:20px;accent-color:#3CCFC0;flex:none}
+.pst b{display:block;font-size:14px}.pst small{display:block;font-size:12px;opacity:.75}
+.pn{display:flex;align-items:center;gap:4px}.pn span{font-size:13px;min-width:30px;text-align:center}
+.pn button{width:30px;height:30px;border-radius:50%;border:0;background:rgba(244,238,226,.14);color:#F4EEE2;font-size:17px;cursor:pointer}.pn button:disabled{opacity:.3;cursor:default}
+.pc{font-size:12px;opacity:.85;min-width:62px;text-align:right}
+.pseg{margin:2px 0 8px 22px;padding:8px 10px;border-left:2px dashed rgba(244,238,226,.3)}
+.pk{font-size:12px;opacity:.8}
+.seg2{display:flex;gap:6px;margin-top:6px}.seg2 button{flex:1;border:1px solid rgba(244,238,226,.25);background:transparent;color:#F4EEE2;border-radius:10px;padding:7px 8px;font:700 13px 'DM Sans',Arial;cursor:pointer;text-align:left}
+.seg2 button small{display:block;font-weight:400;font-size:11px;opacity:.8}.seg2 button.on{background:#3CCFC0;border-color:#3CCFC0;color:#0E2A38}
+.card .cta{margin-top:14px;font-size:15px;padding:12px 18px;min-height:46px}
+@media(max-width:700px){.planner{left:0;right:0;width:auto;top:auto;bottom:0;height:62vh;border-radius:18px 18px 0 0;transform:translateY(105%)}}
+.phelp{font-size:13px;opacity:.8;margin:0 0 10px}
+.pst .pl{display:flex;gap:10px;align-items:center;min-width:0}
+.pst.cust{background:rgba(255,215,168,.1)}
+.pdel{border:0;background:rgba(244,238,226,.14);color:#F4EEE2;width:26px;height:26px;border-radius:50%;cursor:pointer;flex:none;font-size:15px;line-height:1}
+.pa{grid-column:1/-1;font-size:13px}.pa summary{cursor:pointer;opacity:.85;padding:2px 0;font-size:12px}
+.pa1{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid rgba(244,238,226,.08);cursor:pointer}.pa1 span{flex:1}.pa1 em{font-style:normal;font-size:12px;opacity:.75;white-space:nowrap}
+.pa1 input{width:18px;height:18px;accent-color:#3CCFC0;flex:none}.pa1.own span{color:#FFD7A8}
+.padd{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.padd input,.pnew select,.pnew input{background:rgba(244,238,226,.1);border:1px solid rgba(244,238,226,.25);color:#F4EEE2;border-radius:8px;padding:8px;font:14px 'DM Sans',Arial;min-height:38px}
+.padd input[name=t]{flex:1 1 160px}.padd input[name=kr]{width:96px}
+.padd button{border:0;background:#3CCFC0;color:#0E2A38;border-radius:8px;padding:8px 12px;font:700 13px 'DM Sans',Arial;cursor:pointer}
+.pnew{margin-top:16px;padding:12px;border-radius:14px;background:rgba(255,215,168,.08)}.pnew h3{margin:0 0 8px;font-size:16px}
+.pnew form{display:flex;flex-direction:column;gap:8px}.pnew select option{color:#0E2A38}.pafter{display:flex;gap:8px;align-items:center;font-size:13px}.pafter select{flex:1}
+.pnew .start{margin:0;font-size:15px;padding:10px 16px;min-height:42px;align-self:flex-start}.phint{font-size:12px;color:#FFD7A8;margin:0}
+.zc{display:none;position:fixed;right:16px;bottom:30px;z-index:8;flex-direction:column;gap:6px}
+body.planning .zc{display:flex}
+.zc button{width:44px;height:44px;border-radius:12px;border:0;background:rgba(9,34,47,.92);color:#F4EEE2;font:700 22px 'DM Sans',Arial;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+body.planning #map{cursor:grab;touch-action:none}body.planning #map:active{cursor:grabbing}
+@media(max-width:700px){.zc{top:64px;bottom:auto;right:10px}.zc button{width:40px;height:40px}}
+.pbar{height:6px;border-radius:6px;background:rgba(244,238,226,.15);margin-top:6px;overflow:hidden}.pbar i{display:block;height:100%;background:#3CCFC0}.pdays.bad .pbar i{background:#FF7A50}
+.pbook{margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(120,214,160,.14);border:1px solid rgba(120,214,160,.45);font-size:13px}
+.pbook b{color:#8EE6B2;font-size:14px}.pbook ul{list-style:none;margin:6px 0;padding:0}.pbook li{display:flex;gap:8px;align-items:baseline;padding:2px 0}.pbook li span{min-width:44px;opacity:.75}.pbook li em{margin-left:auto;font-style:normal;font-weight:700}.pbook small{opacity:.8}
+.bk{color:#8EE6B2;font-weight:700}
+.pdep{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;margin-top:10px}.pdep input{background:rgba(244,238,226,.1);border:1px solid rgba(244,238,226,.25);color:#F4EEE2;border-radius:8px;padding:6px 8px;font:14px 'DM Sans',Arial;color-scheme:dark}
+.pmsg.warn{color:#FFB08F}.pwarn{color:#FFB08F;font-size:13px;margin:6px 0}
+#pSearch{width:100%;box-sizing:border-box;background:rgba(244,238,226,.1);border:1px solid rgba(244,238,226,.3);color:#F4EEE2;border-radius:10px;padding:10px 12px;font:15px 'DM Sans',Arial;min-height:44px}
+.pres{list-style:none;margin:6px 0 0;padding:0}.pres button{width:100%;text-align:left;background:rgba(244,238,226,.06);border:0;color:#F4EEE2;border-radius:10px;padding:8px 10px;margin:3px 0;cursor:pointer;font:14px 'DM Sans',Arial}.pres button:hover{background:rgba(60,207,192,.2)}.pres small{display:block;opacity:.7;font-size:12px}
+.pchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}.chip{border:1px solid rgba(244,238,226,.25);background:transparent;color:#F4EEE2;border-radius:999px;padding:6px 10px;font:12px 'DM Sans',Arial;cursor:pointer}.chip:hover,.chip.on{background:#FFD7A8;color:#0E2A38;border-color:#FFD7A8}
+.pcand{margin-top:10px;padding:10px;border-radius:12px;background:rgba(60,207,192,.12);display:flex;flex-direction:column;gap:8px}.pcand input{background:rgba(244,238,226,.1);border:1px solid rgba(244,238,226,.25);color:#F4EEE2;border-radius:8px;padding:8px;font:15px 'DM Sans',Arial}
+.pcand .start:disabled{opacity:.4;cursor:default}
+body.paused .stage .ph.on{animation-play-state:paused}
+</style>
+</head>
+<body>
+<canvas id="map" role="img" aria-label="Satellitkarta som visar resan"></canvas>
+<p class="attr">Satellitbild © Esri, Maxar, Earthstar Geographics</p>
+
+<div class="top">
+<span class="brand">Thailand 2027</span>
+<span class="sp"></span>
+<a class="pill" href="folj.html">Följ oss</a>
+<button class="pill" id="planBtn" type="button">Planera</button>
+<a class="pill" href="plan.html">Hela planen</a>
+
+
+</div>
+
+<section class="leg" id="leg" aria-live="polite">
+<div class="row"><span class="ic" id="lIc"></span><div><p class="k" id="lKind"></p><h3 id="lTitle"></h3></div></div>
+<div class="facts" id="lFacts"></div>
+<p class="howto" id="lHow"></p>
+<div class="legsteps" id="lSteps"></div>
+</section>
+
+<div class="dim" id="dim"></div>
+<section class="scene" id="scene" aria-label="Bilder från stoppet">
+<div class="stage" id="stage"><p class="cap" id="sCap"></p><p class="cred" id="sCred"></p></div>
+<div class="thumbs" id="thumbs"></div>
+</section>
+<article class="card" id="card" aria-live="polite">
+<figure><img id="cImg" alt=""><figcaption><a id="cCred" target="_blank" rel="noopener"></a></figcaption></figure>
+<div class="body">
+<p class="eyebrow" id="cEye"></p>
+<p class="hand" id="cHand"></p>
+<h2 id="cTitle"></h2>
+<p class="lead" id="cLead"></p>
+<ul id="cMust"></ul>
+<p class="route" id="cRoute"></p>
+<button class="start cta" id="cPlan" type="button" hidden>Se hela rutten och planera om ▶</button>
+</div>
+</article>
+
+<div class="zc" aria-label="Zooma kartan"><button type="button" id="zIn" aria-label="Zooma in">+</button><button type="button" id="zOut" aria-label="Zooma ut">−</button><button type="button" id="zFit" aria-label="Visa hela rutten" title="Visa hela rutten">⤢</button></div>
+<aside class="planner" id="planner" aria-label="Planera resan"></aside>
+
+<nav class="ctrl" aria-label="Styr resan">
+<button type="button" id="prev" aria-label="Föregående stopp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+<button type="button" id="play" class="play" aria-label="Spela"><svg viewBox="0 0 24 24" fill="currentColor" id="playIc"><path d="M7 5v14l12-7z"/></svg></button>
+<button type="button" id="next" aria-label="Nästa stopp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+<div class="dots" id="dots"></div>
+<button type="button" class="speed" id="speed" aria-label="Tempo">Tempo: lugnt</button>
+</nav>
+
+<div class="intro" id="intro">
+<img alt="" src="https://commons.wikimedia.org/wiki/Special:FilePath/Railay_Beach_5.jpg?width=2000" onerror="this.remove()">
+<div class="in">
+<p class="eyebrow">29 dec 2026 → 17 jan 2027</p>
+<h1>Thailand</h1>
+<p>Följ med från Köpenhamn till Phuket, Koh Lanta och Krabi, upp till Chiang Mai och Bangkok och hem till Arlanda – med flyg, båt, minibuss och tåg. Med restid och ungefärligt pris för varje sträcka.</p>
+<button class="start" id="start" type="button">Spela resan ▶</button><br>
+<div class="load"><i id="loadbar"></i></div><p class="loadtxt" id="loadtxt">Laddar satellitkartan …</p>
+<a class="alt" href="#" id="introPlan">eller planera er egen version</a> · <a class="alt" href="plan.html">läs hela planen</a>
+<div class="legend" id="legend"></div>
+<p class="fine">Tider och priser är ungefärliga, per person och i svenska kronor (1 baht ≈ 0,31 kr, dec 2026). Kolla alltid vid bokning.</p>
+</div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const BUCKETS=[1280,1920,2560,3840];
+const bucket=w=>BUCKETS.find(b=>b>=w)||3840;
+const fp=(n,w=1920)=>/^(photos\/|https?:)/.test(n)?n:'https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(n.replace(/ /g,'_'))+'?width='+w;
+const fpage=n=>'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(n.replace(/ /g,'_'));
+const ICON={
+ plane:'<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/>',
+ bus:'<path d="M4 16c0 .9.4 1.7 1 2.2V20a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h8v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1.8c.6-.5 1-1.3 1-2.2V6c0-3.5-3.6-4-8-4S4 2.5 4 6zm3.5 1a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3m9 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3M18 11H6V6h12z"/>',
+ train:'<path d="M12 2c-4 0-8 .5-8 4v9.500C4 17.400 5.600 19 7.500 19L6 20.500v.5h2l2-2h4l2 2h2v-.5L16.500 19c1.900 0 3.500-1.600 3.500-3.500V6c0-3.500-3.600-4-8-4M7.500 17a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3m3.500-7H6V6h5zm2 0V6h5v4zm3.500 7a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3"/>',
+ boat:'<path d="M20 21c-1.4 0-2.8-.5-4-1.3-2.4 1.7-5.6 1.7-8 0-1.2.8-2.6 1.3-4 1.3H2v2h2c1.4 0 2.7-.3 4-1 2.5 1.3 5.5 1.3 8 0 1.3.7 2.6 1 4 1h2v-2zM3.9 19H4c1.6 0 3-.9 4-2 1 1.1 2.4 2 4 2s3-.9 4-2c1 1.1 2.4 2 4 2h.1l1.9-6.7c.1-.3.1-.6-.1-.8l-1.9-.6V6c0-1.1-.9-2-2-2h-3V1H9v3H6c-1.1 0-2 .9-2 2v4.6l-1.9.6c-.2.2-.3.5-.1.8zM6 6h12v4l-6-2-6 2z"/>',
+ sail:'<path d="M11 2v15H3zM13 4c4 3 6 8 5 13h-5zM2 19h20l-2 3H4z"/>',
+ car:'<path d="M18.9 6c-.2-.6-.8-1-1.4-1h-11c-.7 0-1.2.4-1.4 1L3 12v8a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h12v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-8zM6.5 16a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3m11 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3M5 11l1.5-4.5h11L19 11z"/>'
+};
+
+const MODES={
+ plane:{c:'#FF7A50',ic:'plane',name:'Flyg',line:'#FFD7A8',w:3,dash:[2,2]},
+ train:{c:'#C9A2F2',ic:'train',name:'Tåg',line:'#C9A2F2',w:5,dash:null},
+ small:{c:'#FF9A76',ic:'plane',name:'Småplan',line:'#FFD7A8',w:3,dash:[1,2]},
+ bus:{c:'#3CCFC0',ic:'bus',name:'Buss',line:'#3CCFC0',w:5,dash:null},
+ boat:{c:'#4AA8E0',ic:'boat',name:'Båt',line:'#8FD3FF',w:4,dash:[1,1.5]},
+ ferry:{c:'#4AA8E0',ic:'boat',name:'Färja',line:'#8FD3FF',w:4,dash:[1,1.5]},
+ sail:{c:'#F4EEE2',ic:'sail',name:'Segelbåt',line:'#FFFFFF',w:4,dash:[1,1.5]},
+ car:{c:'#E8B04A',ic:'car',name:'Bil',line:'#E8B04A',w:5,dash:null},
+ wd:{c:'#E8B04A',ic:'car',name:'4WD',line:'#E8B04A',w:5,dash:null}
+};
+
+const svgIc=(k,col='#0E2A38')=>`<svg viewBox="0 0 24 24" fill="${col}" aria-hidden="true">${ICON[k]}</svg>`;
+const ICONP={};Object.keys(ICON).forEach(k=>{const m=ICON[k].match(/d="([^"]+)"/g)||[];ICONP[k]=m.map(x=>new Path2D(x.slice(3,-1)))});
+// ======== RESEDATA: byt allt fram till SLUT RESEDATA för en ny resa ========
+// [lat,lng]
+const P={cph:[55.62,12.65],arn:[59.65,17.92],hkt:[8.113,98.317],kata:[7.82,98.299],ras:[7.857,98.405],sal:[7.653,99.040],lan:[7.605,99.035],aon:[8.032,98.823],kbv:[8.099,98.986],
+ cnxap:[18.767,98.963],cnx:[18.788,98.987],bkkap:[13.690,100.750],bkk:[13.748,100.500],nai:[8.090,98.298],kso:[8.915,98.530],lake:[8.98,98.81],sam:[9.530,100.045],usm:[9.548,100.062],don:[9.316,99.695],nath:[9.535,99.935]};
+
+let BSTOPS=[
+ {ll:P.cph,z:9,name:'Köpenhamn',eye:'',hand:'Hej då, vinter!',lead:'Resan börjar på Kastrup den 29 december. Nyårsafton firar vi i sandaler.',must:['Natt på planet','Fyll i det digitala inresekortet TDAC före avresan'],photo:null},
+ {ll:P.kata,z:12,name:'Phuket',eye:'',hand:'Gott nytt år på stranden!',lead:'Tre nätter för att landa mjukt. Kata och Karon har stora stränder, gott om mat och är lugnare än Patong.',must:[],photo:null},
+ {ll:P.lan,z:12,name:'Koh Lanta',eye:'',hand:'Nu sänker vi tempot',lead:'Långa stränder mot väster, solnedgång varje kväll och restauranger med fötterna i sanden.',must:[],photo:null},
+ {ll:P.aon,z:12,name:'Krabi',eye:'',hand:'Klippor rakt ur havet',lead:'Bas i Ao Nang, med långsvansbåten till Railay runt hörnet. Dit går ingen väg, bara båt.',must:[],photo:null},
+ {ll:P.kso,z:12,name:'Khao Sok',eye:'',hand:'Sov på en sjö',lead:'Regnskog och kalkstensberg norr om Krabi. Höjdpunkten är en natt i flotthus på sjön Cheow Lan.',must:[],photo:null},
+ {ll:P.sam,z:12,name:'Koh Samui',eye:'',hand:'Andra sidan havet',lead:'Byt kust till Siambukten: livliga Chaweng, lugna vikar i söder och öarna i Ang Thong en båttur bort.',must:[],photo:null},
+ {ll:P.cnx,z:12.5,name:'Chiang Mai',eye:'',hand:'Berg, tempel och khao soi',lead:'Efter tio dagar vid havet är norr en riktig kontrast: gamla stan innanför vallgraven, svalare kvällar och fantastisk mat.',must:[],photo:null},
+ {ll:P.bkk,z:12.5,name:'Bangkok',eye:'',hand:'Fullt ös!',lead:'Tempel, gatumat och flodbåtar. Bo nära floden eller Skytrain så slipper vi bilköerna.',must:[],photo:null},
+ {ll:P.nai,z:12.5,name:'Phuket – Nai Yang',eye:'',hand:'Ett sista dopp',lead:'En lugn strand intill flygplatsen. Vi flyger ner i god tid, så att ett försenat inrikesflyg inte förstör hemresan.',must:[],photo:null},
+ {ll:P.arn,z:6,name:'Hemma igen',eye:'',hand:'Vi ses i Thailand!',lead:'Solbrända, mätta och med sand i väskan.',must:['18 nätter i Thailand','Flyg, båt, minibuss och tåg','Strand, berg och storstad'],photo:null,home:true}
+];
+let BREG=[2.5,.22,.2,.22,.3,.2,.2,.14,.14,0];
+const LABELS=[['SVERIGE',62,16,2,5],['THAILAND',15.8,101.5,3.5,7],['INDIEN',22,79,2,5],['Andamansjön',9.6,96.6,4,8],['Siambukten',10.6,100.9,4.5,8],['Indiska oceanen',-2,85,2,4.5],['Sydkinesiska havet',12,112.5,3,6]];
+
+// Bilder per stopp: [fil på Wikimedia Commons, fotograf, bildtext]
+let BMEDIA=[
+ {},
+ {g:[['Beautiful Sunset on Promthep Cape, Phuket island, Thailand.jpg','Phuket@photographer.net','Solnedgång vid Promthep Cape'],['Kata Beach1.jpg','Radek Kucharski','Kata Beach'],['Phuket old town (52549766215).jpg','Mussi Katz','Phuket Old Town'],['Phuket Town Thailand-Murals-in-Phang-Nga-Road-04.jpg','CEphoto, Uwe Aranas','Väggmålningar i gamla stan']]},
+ {g:[['Lighthouse in Mu Ko Lanta NP (1).jpg','Krzysztof Golik','Fyren i nationalparken'],['2016 Prowincja Krabi, Ko Lanta Yai, Plaża Klong Khong (16).jpg','Marcin Konsek','Stranden Klong Khong'],['Beach koh rok yai, Thailand - Strand (20102055926).jpg','dronepicr','Snorkeltur till Koh Rok'],['Ko Lanta - Lanta Old Town - 0046.jpg','Stefan Fussan','Lanta Old Town']]},
+ {g:[['Railay Beach Limestone Cliffs.jpg','Shivashanky','Kalkstensklipporna på Railay'],['Phra Nang beach 1.jpg','kallerna','Phra Nang-stranden'],['Ao Thalane.jpg','Christophe95','Kajak i Ao Thalane'],['Railay, Krabi, Thailand.jpg','Vyacheslav Argenberg','Railay'],['Wat Tham Suea 03.jpg','Christophe95','Tiger Cave Temple']]},
+ {g:[['Unnamed island, Cheow Lan Lake.jpg','The Cosmonaut','Sjön Cheow Lan'],['Karst formations on Cheow Lan Lake, Thailand.jpg','Vyacheslav Argenberg','Kalkstensberg rakt ur sjön'],['Cheow Lan Lake, Rainforest, Khao Sok, Thailand.jpg','Vyacheslav Argenberg','Regnskogen i Khao Sok']]},
+ {g:[['Koh Samui, Beach, Thailand.jpg','Vyacheslav Argenberg','Strand på Koh Samui'],['Mu Ko Ang Thong, Bay 2, Thailand.jpg','Vyacheslav Argenberg','Ang Thong marinpark'],['Ang Thong National Marine Park.jpg','Abrget47j','Utsikt över Ang Thong']]},
+ {g:[['Wat Phra That Doi Suthep, January 2025 (2).jpg','Starfizzure','Templet Doi Suthep'],['Night Market Chiang Mai.jpg','Adbar','Nattmarknad i Chiang Mai'],['Elephant Nature Park - Chiang-Mai, Thailand (49419104227).jpg','Nina R','Elefanter i Elephant Nature Park'],['Chiang Mai - Khao Soi Khun Yai - ข้าวซอยคุณยาย เชียงใหม่ (2026) - IMG 06.jpg','Chainwit.','Khao soi – norra Thailands nudelsoppa'],['Phra Maha Dhatu Naphamethinidon and Naphaphonphumisiri Pagoda - Doi Inthanon.jpg','JJ Harrison','Pagoderna på Doi Inthanon']]},
+ {g:[['Wat Arun At Night (87462663).jpeg','Mark Fischer','Wat Arun på kvällen'],['Yaowarat at night (32455695783).jpg','Ninara','Gatumat i Chinatown'],['202307 Grand Palace of Bangkok 02.jpg','Jonashtand','Grand Palace'],['A roof of a building at the Grand Palace, Bangkok, sunrise, 2017.jpg','Bjørn Erik Pedersen','Taken i soluppgång']]},
+ {g:[['Nai Yang Beach (62).jpg','Wolfgang Holzem','Nai Yang Beach'],['Nai Yang Beach Sunrise.jpg','Wolfgang Holzem','Morgon på stranden'],['Nai Yang Beach (43).jpg','Wolfgang Holzem','Skugga under träden']]},
+ {g:[['Railay Beach 5.jpg','kallerna','Tills nästa gång']]}
+];
+
+let PLANNER=false;
+const IDS=['arn','phu','lan','kra','kso','sam','cnx','bkk','nai','home'];// 'arn' = startpunkten (Köpenhamn)
+const PLANNED=['phu','lan','kra'];// deras egen plan – resten är förslag
+const DEFN={phu:3,lan:4,kra:3,kso:2,sam:3,cnx:3,bkk:3,nai:2};
+const MINN={};
+const L=(m,t,p,d,h,pr,kr,x)=>Object.assign({m,t,p,d,h,pr,kr:kr||0},x||{});
+const rev=a=>a.slice().reverse();
+const R_KATA=[P.kata,[7.845,98.335],P.ras],R_VAN=[P.kata,[7.90,98.36],[8.11,98.34],[8.20,98.30],[8.45,98.50],[8.35,98.73],[8.09,98.90],[7.93,99.15],[7.70,99.10],P.lan];
+const R_LK=[P.lan,P.sal,[7.70,99.10],[7.93,99.15],[8.06,98.93],P.aon];
+const railIn=()=>L('train','Flygtåget in till stan',[P.bkkap,[13.73,100.75],[13.757,100.535],P.bkk],'ca 45 min med byte',.75,'ca 30–60 kr',40);
+const railOut=()=>L('train','Flygtåget ut till flygplatsen',[P.bkk,[13.757,100.535],[13.73,100.75],P.bkkap],'ca 45 min med byte',.75,'ca 30–60 kr',40);
+const NAITAXI=L('car','Taxi till Nai Yang',[P.hkt,P.nai],'ca 10 min',.2,'ca 60–100 kr',60);
+// sträckor med två val: bus = första valet, fly = andra valet, lb = knapparnas namn
+const SEG={
+ 'phu>lan':{def:'fly',lb:{bus:['🚐','Minibuss'],fly:['⛵','Båt']},
+  fly:[L('car','Transfer till Rassada-piren',R_KATA,'ca 40 min',.7,'ingår ofta i båtbiljetten',0,{rd:1}),L('boat','Båt Phuket → Koh Lanta',[P.ras,[7.74,98.62],[7.68,98.80],P.sal],'ca 1,5–4 h beroende på båt',2,'ca 370–555 kr',460,{how:'<b>Tips:</b> speedbåten är snabbast, färjan via Phi Phi lugnare. Boka i förväg – det är högsäsong runt nyår.'})],
+  bus:[L('bus','Minibuss och bilfärja Phuket → Koh Lanta',R_VAN,'ca 5–6 h',5.5,'ca 215–370 kr',290,{rd:1})]},
+ 'lan>kra':{def:'bus',lb:{bus:['🚐','Minibuss'],fly:['⛵','Färja']},
+  bus:[L('bus','Minibuss Koh Lanta → Ao Nang',R_LK,'ca 3 h med bilfärja',3,'ca 145–245 kr',200,{rd:1})],
+  fly:[L('ferry','Färja Koh Lanta → Ao Nang',[P.sal,[7.80,98.93],[7.95,98.82],P.aon],'ca 2 h 15 min',2.25,'ca 215 kr med hämtning',215)]},
+ 'kra>kso':{bus:[L('bus','Minibuss Krabi → Khao Sok',[P.aon,[8.20,98.80],[8.45,98.70],[8.75,98.73],P.kso],'ca 3 h',3,'ca 120–280 kr',200,{rd:1})]},
+ 'kra>cnx':{fly:[L('car','Transfer till Krabi flygplats',[P.aon,[8.07,98.90],P.kbv],'ca 40 min',.7,'ca 50–180 kr',110,{rd:1}),L('plane','Flyg Krabi → Chiang Mai',[P.kbv,P.cnxap],'ca 2 h, direkt',2,'ca 800–2 600 kr',1500,{arc:1,how:'<b>Boka tidigt:</b> det är högsäsong i januari och priset varierar mycket. Kolla Thai AirAsia.'})]},
+ 'kso>sam':{bus:[L('bus','Buss Khao Sok → Donsak',[P.kso,[8.95,98.80],[9.02,99.15],[9.15,99.45],P.don],'ca 3,5 h',3.5,'ca 170–350 kr inkl. färja',260,{rd:1}),L('ferry','Färja Donsak → Koh Samui',[P.don,[9.42,99.80],P.nath],'ca 1,5 h',1.5,'ingår i biljetten',0)]},
+ 'sam>bkk':{fly:[L('plane','Flyg Koh Samui → Bangkok',[P.usm,P.bkkap],'ca 1 h 10 min',1.2,'ca 750–1 500 kr',1100,{arc:1}),railIn()]},
+ 'cnx>bkk':{def:'fly',lb:{bus:['🚆','Nattåg'],fly:['✈️','Flyg']},
+  fly:[L('plane','Flyg Chiang Mai → Bangkok',[P.cnxap,P.bkkap],'ca 1 h 15 min',1.25,'ca 245–1 080 kr',600,{arc:1}),railIn()],
+  bus:[L('train','Nattåg Chiang Mai → Bangkok',[[18.784,99.017],[18.58,99.01],[18.29,99.49],[17.62,100.10],[16.82,100.26],[15.70,100.14],[14.80,100.61],[14.35,100.58],[13.80,100.54],P.bkk],'ca 11–14 h i sovvagn',12.5,'ca 245–400 kr',320,{day:1})]},
+ 'bkk>nai':{fly:[railOut(),L('plane','Flyg Bangkok → Phuket',[P.bkkap,P.hkt],'ca 1 h 30 min',1.5,'ca 250–550 kr',400,{arc:1,how:'<b>Bra att veta:</b> många avgångar varje dag, från både Suvarnabhumi och Don Mueang.'}),NAITAXI]}
+};
+// aktiviteter räknas i ACTS; room = rum per natt för två (uppskattning)
+const DEF={phu:{ap:'HKT',room:1500},lan:{ap:'KBV',room:1000},kra:{ap:'KBV',room:1000},kso:{ap:'URT',room:900},sam:{ap:'USM',room:1100},cnx:{ap:'CNX',room:700},bkk:{ap:'BKK',room:900},nai:{ap:'HKT',room:1100}};
+const PLAN0={off:['kso','sam'],n:{},alt:{},acts:{},custom:[],dep:'2026-12-29'};
+let PLAN=JSON.parse(JSON.stringify(PLAN0));
+const isOn=id=>id==='arn'||id==='home'||!PLAN.off.includes(id);const DEFN_C=id=>id[0]==='c'&&id!=='cnx'?2:0;
+const nights=id=>PLAN.n[id]!=null?PLAN.n[id]:(DEFN[id]||DEFN_C(id));
+// flygplatser och ungefär vilka direktlinjer som finns
+const APT={HKT:['Phuket',P.hkt],KBV:['Krabi',P.kbv],CNX:['Chiang Mai',P.cnxap],BKK:['Bangkok',P.bkkap],USM:['Koh Samui',P.usm],URT:['Surat Thani',[9.133,99.136]],CEI:['Chiang Rai',[19.952,99.883]],TDX:['Trat',[12.275,102.319]]};
+const DIRECTS=['CNX-HKT','CNX-KBV','CNX-USM','CNX-URT','HKT-USM'];
+function conn(a,b){if(a===b)return false;return a==='BKK'||b==='BKK'||DIRECTS.includes([a,b].sort().join('-'))}
+const km=(a,b)=>{const r=Math.PI/180,dl=(b[0]-a[0])*r,dg=(b[1]-a[1])*r,q=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dg/2)**2;return 12742*Math.asin(Math.sqrt(q))};
+const r50=n=>Math.round(n/50)*50,fmtk=n=>n.toLocaleString('sv-SE').replace(/ /g,' ');
+function hm(h){const H=Math.floor(h),M=Math.round((h-H)*60/5)*5;return H?(H+' h'+(M?' '+M+' min':'')):M+' min'}
+const sh=ls=>ls.reduce((a,l)=>a+(l.h||0),0);
+const apN=c=>APT[c][0],apL=c=>APT[c][1];
+function fl(a,b,extra,x){const d=km(apL(a),apL(b)),h=0.55+d/750+(x&&x.conn?1.2:0),c=r50(650+d*0.55);return L('plane','Flyg '+apN(a)+' → '+apN(b),[apL(a),apL(b)],'ca '+hm(h)+(extra||', direkt'),h,'ca '+fmtk(r50(c*.7))+'–'+fmtk(r50(c*1.4))+' kr',c,Object.assign({arc:1},x||{}))}
+function domRoute(a,b){if(a===b)return [];if(conn(a,b))return [fl(a,b)];let best=null,bd=1e9;['BKK'].forEach(h=>{if(h!==a&&h!==b&&conn(a,h)&&conn(h,b)){const d=km(apL(a),apL(h))+km(apL(h),apL(b));if(d<bd){bd=d;best=h}}});if(!best)return null;return [fl(a,best,', sen byte'),fl(best,b,' inkl. byte i '+apN(best),{conn:1})]}
+function nearestAp(ll){let best=null,bd=1e9;Object.keys(APT).forEach(c=>{const d=km(apL(c),ll);if(d<bd){bd=d;best=c}});return bd<260?best:null}
+function freePlace(n,ll){const ap=nearestAp(ll);return{n,ll,ap}}
+function toAp(A){if(A.g)return [A.g];const d=km(A.ll,apL(A.ap));if(d<15)return [];const h=0.3+d/65;return [L(d>80?'bus':'car','Transfer '+A.n+' → '+apN(A.ap)+' flygplats',[A.ll,apL(A.ap)],'ca '+hm(h),h,'ca '+fmtk(r50(80+d*1.2))+' kr',r50(80+d*1.2))]}
+function fromAp(B){if(B.gi)return [B.gi];const d=km(B.ll,apL(B.ap));if(d<15)return [];const h=0.3+d/65;return [L(d>80?'bus':'car','Transfer '+apN(B.ap)+' flygplats → '+B.n,[apL(B.ap),B.ll],'ca '+hm(h),h,'ca '+fmtk(r50(80+d*1.2))+' kr',r50(80+d*1.2))]}
+let ROADS={};try{ROADS=JSON.parse(localStorage.getItem('th27roads')||'{}')}catch(e){}
+const PEND=new Set();const rk=(a,b)=>a.map(x=>x.toFixed(3)).join(',')+'|'+b.map(x=>x.toFixed(3)).join(',');
+function fetchRoad(a,b){const k=rk(a,b);if(ROADS[k]||PEND.has(k)||PEND.size>6)return;PEND.add(k);
+ fetch(`https://router.project-osrm.org/route/v1/driving/${a[1]},${a[0]};${b[1]},${b[0]}?overview=simplified&geometries=geojson`).then(r=>r.json()).then(j=>{const r=j.routes&&j.routes[0];if(r){const p=r.geometry.coordinates.map(c=>[c[1],c[0]]);const st=Math.max(1,Math.floor(p.length/180));ROADS[k]={p:p.filter((_,i)=>i%st===0||i===p.length-1),km:r.distance/1000,h:r.duration/3600};
+  try{const ks=Object.keys(ROADS);if(ks.length>80)delete ROADS[ks[0]];localStorage.setItem('th27roads',JSON.stringify(ROADS))}catch(e){}roadsUpdated()}}).catch(()=>{}).finally(()=>PEND.delete(k))}
+let roadT=null;function roadsUpdated(){clearTimeout(roadT);roadT=setTimeout(()=>{if(typeof replanQuiet==='function')replanQuiet()},250)}
+function ground(A,B){const d=km(A.ll,B.ll);if(d<10)return [];if(d>1600)return null;
+ const R=ROADS[rk(A.ll,B.ll)];if(!R)fetchRoad(A.ll,B.ll);const road=R?R.km:d*1.3,h=R?R.h*1.12+(R.h>4?0.7:0):road/68+(road>300?0.7:0),bus=road>150;
+ return [L(bus?'bus':'car',(bus?'Buss/bil ':'Bil/taxi ')+A.n+' → '+B.n,R?R.p:[A.ll,B.ll],'ca '+hm(h)+(R?'':' (ungefär)'),h,bus?'ca '+fmtk(r50(road*0.9))+' kr':'kort sträcka',bus?r50(road*0.9):0,{road:!!R})]}
+function fly(A,B){if(!A.ap||!B.ap){if(km(A.ll,B.ll)<300)return null;const d=km(A.ll,B.ll),h=0.8+d/750,c=r50(900+d*0.5);return [L('plane','Flyg '+A.n+' → '+B.n,[A.ll,B.ll],'ca '+hm(h)+', ungefär',h,'ca '+fmtk(r50(c*.7))+'–'+fmtk(r50(c*1.5))+' kr',c,{arc:1})]}
+ if(A.ap===B.ap)return null;const dr=domRoute(A.ap,B.ap);if(!dr)return null;return toAp(A).concat(dr,fromAp(B))}
+const OPTS={};
+const MAXBUS=5;// we don't take buses longer than this – fly instead where there is a flight
+function travel(A,B,key,used){let g=ground(A,B);const f=fly(A,B);if(g&&f&&g.some(l=>l.m==='bus'&&(l.h||0)>MAXBUS))g=null;const gh=g?sh(g):1e9,fh=f?sh(f)+1.5:1e9;const isPass=g&&g.some(l=>l.pass);
+ let def=!g?'fly':!f?'bus':isPass?(gh>12.5?'fly':'bus'):(gh>7&&fh<gh*.8?'fly':'bus');
+ const choice=g&&f&&gh>=3.5&&fh<gh*.85;if(choice){used.push(key);OPTS[key]={bus:g,fly:f,def}}
+ const ch=choice?(PLAN.alt[key]||def):def;return ((ch==='fly'?f:g)||g||f||[]).map(l=>Object.assign({},l))}
+const HKTP={n:'Phuket flygplats',ll:P.hkt,ap:'HKT'};
+const isC=id=>/^c\d+$/.test(id||'');const cPlace=id=>{const c=PLAN.custom.find(x=>x.id===id);return freePlace(c.name,c.ll)};
+const place=id=>{if(isC(id))return cPlace(id);const s=BSTOPS[IDS.indexOf(id)];return{n:s.name,ll:s.ll,ap:DEF[id].ap}};
+const OUTB=()=>L('plane','Köpenhamn → Phuket',[P.cph,P.hkt],'avresa 29 dec, framme 30 dec',12,'',0,{arc:1,day:1});
+const HOMEB=()=>L('plane','Phuket → Arlanda',[P.hkt,P.arn],'17 jan, ca 12–13 h med direktflyg',12.5,'',0,{arc:1});
+const roadify=l=>{if(!l.rd)return l;const a=l.p[0],b=l.p[l.p.length-1],R=ROADS[rk(a,b)];if(R)l.p=[a].concat(R.p,[b]);else fetchRoad(a,b);return l};
+function legsBetween(a,b,used){
+ if(a==='arn'){if(b==='home')return [];const o=[OUTB()];if(b==='phu')return o.concat([roadify(L('car','Taxi till Kata',[P.hkt,[8.02,98.33],[7.90,98.35],P.kata],'ca 1–1,5 h',1.2,'ca 130–170 kr',150,{rd:1}))]);return o.concat(travel(HKTP,place(b),a+'>'+b,used))}
+ if(b==='home'){if(a==='nai')return [L('car','Taxi till flygplatsen',[P.nai,P.hkt],'ca 10 min',.2,'ca 60–100 kr',60),HOMEB()];const A=place(a);return (A.ap==='HKT'?toAp(A):travel(A,HKTP,a+'>'+b,used)).concat([HOMEB()])}
+ const key=a+'>'+b,s=SEG[key];
+ if(s){let ch=s.fly?'fly':'bus';if(s.bus&&s.fly){used.push(key);OPTS[key]=s;ch=PLAN.alt[key]||s.def}return s[ch].map(l=>roadify(Object.assign({},l)))}
+ const A=place(a),B=place(b);let t=travel(A,B,key,used);if(!t.length)t=[L('car','Vidare i '+A.n,[A.ll,B.ll],'kort sträcka',.3,'–')];return t}
+const MON=['jan','feb','mar','apr','maj','jun','jul','aug','sep','okt','nov','dec'];
+const MAXD=19;const D0=()=>Date.UTC(2026,11,29);const DEADLINE=MAXD;
+const dt=d=>{const x=new Date(D0()+d*864e5);return[x.getUTCDate(),MON[x.getUTCMonth()]]};
+const span=(a,b)=>{const[x,m1]=dt(a),[y,m2]=dt(b);return m1===m2?`${x}–${y} ${m2}`:`${x} ${m1}–${y} ${m2}`};
+let ROUTE=null;
+// aktiviteter per stopp: [namn, kr för två]
+const ACTS={phu:[['Nyårsafton på stranden med fyrverkerier',0],['Phuket Old Town med färgglada hus',0],['Solnedgång vid Promthep Cape',0],['Kvällsmat på nattmarknaden',150]],
+ lan:[['Snorkeltur till Koh Rok',900],['Fyren och nationalparken på sydspetsen',130],['Lanta Old Town med hus på pålar',0],['Solnedgång på Long Beach',0]],
+ kra:[['Långsvansbåt till Railay och Phra Nang',130],['Kajak bland mangrover i Ao Thalane',800],['De drygt 1 200 trappstegen till Tiger Cave Temple',0]],
+ kso:[['Natt i flotthus på Cheow Lan',5000],['Morgonsafari med båt – gibboner och näshornsfåglar',0],['Flyta nedför floden på badring',300]],
+ sam:[['Dagstur till Ang Thong marinpark',2200],['Fisherman’s Village i Bophut',0],['Snorkla vid Silver Beach',0]],
+ cnx:[['Templet Doi Suthep, helst i soluppgången',60],['Söndagsmarknaden i gamla stan (10 jan)',0],['Matlagningskurs med marknadsbesök',700],['Elefantreservat utan ridning och bad',1500],['Dagstur till Doi Inthanon, Thailands högsta berg',900]],
+ bkk:[['Grand Palace och Wat Pho på morgonen',500],['Wat Arun från andra sidan floden i skymningen',0],['Gatumat i Chinatown längs Yaowarat Road',300],['Flodbåt på Chao Phraya',30]],
+ nai:[['Bad och lunch under träden vid stranden',0],['Promenad i Sirinat nationalpark',0],['Sista thaimassagen',200]]};
+const PRESETS=[['Koh Phi Phi',[7.740,98.775]],['Khao Lak',[8.640,98.250]],['Koh Yao Noi',[8.115,98.615]],['Koh Lipe',[6.488,99.303]],['Koh Phangan',[9.735,100.030]],['Koh Tao',[10.095,99.838]],['Pai',[19.358,98.440]],['Chiang Rai',[19.908,99.832]],['Ayutthaya',[14.355,100.565]],['Hua Hin',[12.568,99.957]],['Koh Chang',[12.050,102.300]]];
+const actOf=id=>{const a=(PLAN.acts&&PLAN.acts[id])||{};const base=(ACTS[id]||[]).map((x,i)=>({t:x[0],kr:x[1],i,on:!(a.off||[]).includes(i)}));const add=(a.add||[]).map((x,j)=>({t:x.t,kr:x.kr||0,j,on:true,own:1}));return base.concat(add)};
+const actCost=id=>actOf(id).filter(x=>x.on).reduce((s,x)=>s+x.kr,0);
+function customDef(c){return{act:0,room:900}}
+function effIds(){const out=[];IDS.forEach(id=>{out.push(id);(PLAN.custom||[]).filter(c=>c.after===id).forEach(c=>out.push(c.id))});return out}
+const baseOf=id=>{const c=(PLAN.custom||[]).find(c=>c.id===id);if(c)return{ll:c.ll,z:11,name:c.name,hand:'Vårt eget tillägg',lead:'Ett resmål vi lagt till själva i planeraren.',must:[],custom:1};return BSTOPS[IDS.indexOf(id)]};
+function buildRoute(){(PLAN.custom||[]).forEach(c=>DEF[c.id]=customDef(c));PLAN.dep=PLAN0.dep;
+ const ids=effIds().filter(isOn);const stops=[],legs=[null],media=[],reg=[];let day=0,k=0,used=[];
+ const T={transport:0,stay:0,food:0,other:0,bus:0,fly:0,boat:0,car:0};
+ for(const k in OPTS)delete OPTS[k];ids.forEach((id,n)=>{const bi=IDS.indexOf(id),b=baseOf(id);const s=Object.assign({},b,{id});
+  if(n>0){const u=[];const lg=legsBetween(ids[n-1],id,u);lg.used=u;used=used.concat(u);legs.push(lg);lg.forEach(l=>{day+=l.day||0;T.transport+=2*(l.kr||0);const kk=l.m==='plane'?'fly':l.m==='bus'||l.m==='train'?'bus':l.m==='car'?'car':'boat';T[kk]+=l.h||0})}
+  const nn=id==='arn'||id==='home'?0:nights(id);s.nights=nn;s.from=day;s.to=day+nn;
+  if(id==='arn'){const[x,m]=dt(0);s.eye='Avresa · '+x+' '+m}else if(id==='home'){const[x,m]=dt(day);s.eye='Hemma · '+x+' '+m}
+  else{k++;s.eye='Stopp '+k+' · '+span(day,day+nn)+' · '+nn+(nn===1?' natt':' nätter')}
+  if(DEF[id]){const d=DEF[id],act=actCost(id),acts=actOf(id).filter(x=>x.on);if(acts.length)s.must=acts.map(x=>x.t);else if(b.custom)s.must=['Inga aktiviteter tillagda än'];
+   const room=d.room*nn,food=600*nn;s.cost=act+room+food;T.stay+=act+room;T.food+=food}
+  day+=nn;stops.push(s);media.push(bi>=0?BMEDIA[bi]:{});reg.push(bi>=0?BREG[bi]:.3)});
+ T.other=5000;T.total=T.transport+T.stay+T.food+T.other;T.days=day;T.used=[...new Set(used)];
+ STOPS=stops;LEGS=legs;MEDIA=media;REG=reg;ROUTE=T;return T}
+
+// ======== SLUT RESEDATA ========
+function saveState(){try{localStorage.setItem('th27plan',JSON.stringify(PLAN))}catch(e){}}
+function loadState(){let s=null;const h=location.hash.match(/plan=([^&]+)/);if(h){try{s=JSON.parse(decodeURIComponent(h[1]))}catch(e){}}
+ if(!s){try{s=JSON.parse(localStorage.getItem('th27plan')||'null')}catch(e){}}
+ if(s&&typeof s==='object'){PLAN={off:Array.isArray(s.off)?s.off.filter(x=>DEFN[x]!=null):PLAN0.off.slice(),n:{},alt:{}};Object.keys(s.n||{}).forEach(k=>{if(DEFN[k]!=null)PLAN.n[k]=Math.max(1,Math.min(21,+s.n[k]||DEFN[k]))});Object.keys(s.alt||{}).forEach(k=>{if(/^[a-z0-9]+>[a-z0-9]+$/.test(k)&&(s.alt[k]==='bus'||s.alt[k]==='fly'))PLAN.alt[k]=s.alt[k]});
+  PLAN.custom=(Array.isArray(s.custom)?s.custom:[]).filter(c=>c&&typeof c.name==='string'&&Array.isArray(c.ll)&&c.ll.length===2&&isFinite(c.ll[0])&&isFinite(c.ll[1])&&IDS.concat((s.custom||[]).map(x=>x.id)).includes(c.after)).slice(0,12).map((c,i)=>({id:'c'+(i+1),name:c.name.slice(0,60),ll:[+c.ll[0],+c.ll[1]],after:c.after}));
+  const map={};(s.custom||[]).forEach((c,i)=>{if(c&&c.id)map[c.id]='c'+(i+1)});PLAN.custom.forEach(c=>{if(map[c.after])c.after=map[c.after]});
+  (s.custom||[]).forEach((c,i)=>{if(c&&c.id&&s.n&&s.n[c.id])PLAN.n['c'+(i+1)]=Math.max(1,Math.min(21,+s.n[c.id]||2))});
+  if(typeof s.dep==='string'&&/^\d{4}-\d\d-\d\d$/.test(s.dep))PLAN.dep=s.dep;PLAN.acts={};Object.keys(s.acts||{}).forEach(k=>{const a=s.acts[k]||{},k2=map[k]||k;PLAN.acts[k2]={off:(a.off||[]).filter(Number.isInteger),add:(a.add||[]).filter(x=>x&&typeof x.t==='string').slice(0,20).map(x=>({t:x.t.slice(0,80),kr:Math.max(0,Math.min(200000,+x.kr||0))}))}})}}
+let STOPS,LEGS,MEDIA,REG;
+
+let SPEED=1;const T=ms=>ms*SPEED;
+const SMALL=matchMedia('(max-width: 700px)').matches;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const ss=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
+
+// geometry ([lat,lng])
+const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+function arcPts(a,b,n=140){const mid=lerp(a,b,.5),dx=b[1]-a[1],dy=b[0]-a[0],k=.2;const c=[mid[0]+dx*k,mid[1]-dy*k];const out=[];for(let i=0;i<=n;i++){const t=i/n,u=1-t;out.push([u*u*a[0]+2*u*t*c[0]+t*t*b[0],u*u*a[1]+2*u*t*c[1]+t*t*b[1]])}return out}
+function densify(pts){const out=[pts[0]];for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],n=Math.max(12,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])*16));for(let j=1;j<=n;j++)out.push(lerp(a,b,j/n))}return out}
+function segPts(s){if(!s._p){let p=[];if(s.arc){for(let i=1;i<s.p.length;i++){const a=arcPts(s.p[i-1],s.p[i]);p=p.concat(i>1?a.slice(1):a)}}else p=densify(s.p);s._p=p}return s._p}
+function cumLen(pts){const c=[0];for(let i=1;i<pts.length;i++)c.push(c[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));return c}
+
+// ---------- canvas + projection ----------
+const cv=$('map'),ctx=cv.getContext('2d',{alpha:false});let W=0,H=0,DPR=1,dirty=true,VIGN=null;
+function resize(){DPR=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.width=W+'px';cv.style.height=H+'px';
+ VIGN=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.max(W,H)*.75);VIGN.addColorStop(0,'rgba(4,16,24,0)');VIGN.addColorStop(1,'rgba(4,16,24,.55)');dirty=true}
+const mx=lon=>(lon+180)/360;
+const my=lat=>{const s=Math.sin(clamp(lat,-85,85)*Math.PI/180);return .5-Math.log((1+s)/(1-s))/(4*Math.PI)};
+let cam={x:mx(18),y:my(59),z:4,fx:.5,fy:.5};
+const scale=c=>256*Math.pow(2,c.z);
+function toPx(lat,lon){const S=scale(cam);return[(mx(lon)-cam.x)*S+cam.fx*W,(my(lat)-cam.y)*S+cam.fy*H]}
+
+// ---------- satellite tiles (Esri World Imagery) ----------
+const TURL=(z,x,y)=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+const TILES=new Map();const MAXT=SMALL?320:700;let use=0;const queue=[];let inflight=0;const MAXQ=12;
+const tileZ=c=>clamp(Math.round(c.z+(DPR>1.3?.45:0)),2,13);
+function want(z,x,y,prio){const n=1<<z;if(y<0||y>=n)return;x=((x%n)+n)%n;const k=z+'/'+x+'/'+y;let t=TILES.get(k);if(t){t.u=++use;return t}
+ t={z,x,y,k,img:null,ok:false,u:++use,st:0};TILES.set(k,t);queue.push(t);t.p=prio||0;pump();return t}
+function pump(){if(inflight>=MAXQ||!queue.length)return;queue.sort((a,b)=>b.p-a.p||b.u-a.u);while(inflight<MAXQ&&queue.length){const t=queue.shift();if(t.st)continue;t.st=1;inflight++;const im=new Image();
+  const done=ok=>{inflight--;if(ok){t.img=im;t.ok=true;dirty=true;loaded++}else{t.st=3}pump();prog()};
+  im.onload=()=>{(im.decode?im.decode():Promise.resolve()).then(()=>done(true),()=>done(true))};im.onerror=()=>done(false);im.src=TURL(t.z,t.x,t.y)}}
+function evict(){if(TILES.size<=MAXT)return;const arr=[...TILES.values()].filter(t=>t.z>4&&t.st!==1).sort((a,b)=>a.u-b.u);for(let i=0;i<arr.length&&TILES.size>MAXT*.85;i++){TILES.delete(arr[i].k);const q=queue.indexOf(arr[i]);if(q>=0)queue.splice(q,1)}}
+function tileRange(c,tz,pad=0){const S=scale(c),n=1<<tz;const x0=c.x-c.fx*W/S,x1=c.x+(1-c.fx)*W/S,y0=c.y-c.fy*H/S,y1=c.y+(1-c.fy)*H/S;return[Math.floor(x0*n)-pad,Math.floor(x1*n)+pad,Math.max(0,Math.floor(y0*n)-pad),Math.min(n-1,Math.floor(y1*n)+pad)]}
+function prefetchCam(c,prio){const tz=tileZ(c);const r=tileRange(c,tz);for(let x=r[0];x<=r[1];x++)for(let y=r[2];y<=r[3];y++)want(tz,x,y,prio)}
+function drawTiles(){const tz=tileZ(cam),n=1<<tz,S=scale(cam),ts=S/n,ox=cam.fx*W-cam.x*S,oy=cam.fy*H-cam.y*S;const r=tileRange(cam,tz);let missing=0;
+ for(let x=r[0];x<=r[1];x++)for(let y=r[2];y<=r[3];y++){const t=want(tz,x,y,5);const dx=Math.floor(ox+x*ts),dy=Math.floor(oy+y*ts),dw=Math.ceil(ox+(x+1)*ts)-dx+1,dh=Math.ceil(oy+(y+1)*ts)-dy+1;
+  if(t&&t.ok){ctx.drawImage(t.img,dx,dy,dw,dh);continue}missing++;
+  let drawn=false;for(let d=1;d<=tz-1&&!drawn;d++){const a=TILES.get((tz-d)+'/'+(((x>>d)%(n>>d))+(n>>d))%(n>>d)+'/'+(y>>d));if(a&&a.ok){a.u=++use;const sz=256/(1<<d),sx=(x&((1<<d)-1))*sz,sy=(y&((1<<d)-1))*sz;ctx.drawImage(a.img,sx,sy,sz,sz,dx,dy,dw,dh);drawn=true}}}
+ if(missing)dirty=true}
+
+// ---------- overlay drawing ----------
+function drawLabels(){ctx.textAlign='center';for(const [t,lat,lon,z0,z1] of LABELS){if(cam.z<z0||cam.z>z1)continue;const a=Math.min(1,(cam.z-z0)/.8,(z1-cam.z)/.8);const[x,y]=toPx(lat,lon);const sea=/havet|sjön|bukten|oceanen/.test(t);
+ ctx.font=(sea?'italic 600 15px ':'600 17px ')+"'Oswald',Tahoma,sans-serif";ctx.lineWidth=4;ctx.strokeStyle=`rgba(0,0,0,${.35*a})`;const s=sea?t:t.split('').join(' ');ctx.strokeText(s,x,y);ctx.fillStyle=sea?`rgba(170,225,255,${.85*a})`:`rgba(255,248,232,${.85*a})`;ctx.fillText(s,x,y)}}
+function drawLine(pts,M){if(pts.length<2)return;ctx.beginPath();let p=toPx(pts[0][0],pts[0][1]);ctx.moveTo(p[0],p[1]);for(let i=1;i<pts.length;i++){p=toPx(pts[i][0],pts[i][1]);ctx.lineTo(p[0],p[1])}
+ ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='rgba(3,12,18,.6)';ctx.lineWidth=M.w+5;ctx.setLineDash([]);ctx.stroke();ctx.strokeStyle=M.line;ctx.lineWidth=M.w+1;ctx.setLineDash(M.dash?M.dash.map(d=>d*(M.w+1)*2.2):[]);ctx.stroke();ctx.setLineDash([])}
+function drawPins(){const R=[];for(let i=0;i<STOPS.length;i++){const s=STOPS[i];if(s.home||i>pinUpto)continue;const[x,y]=toPx(s.ll[0],s.ll[1]);if(x<-80||y<-50||x>W+50||y>H+50)continue;const now=i===pinUpto&&!PLANNER;
+ if(now){const t=(performance.now()%1600)/1600;ctx.beginPath();ctx.arc(x,y,9+t*18,0,7);ctx.fillStyle=`rgba(60,207,192,${.5*(1-t)})`;ctx.fill();dirty=true}
+ ctx.beginPath();ctx.arc(x,y,now?9:6,0,7);ctx.fillStyle=now?'#3CCFC0':'#FF7A50';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#F4EEE2';ctx.stroke();
+ if(now||cam.z>5.5||PLANNER){ctx.font="700 13px 'DM Sans',Arial";const w=ctx.measureText(s.name).width;let bx=x+14,by=y-12;const hit=(X,Y)=>R.some(r=>X<r[0]+r[2]&&X+w+16>r[0]&&Y<r[1]+24&&Y+24>r[1]);if(hit(bx,by)){bx=x-14-w-16;if(hit(bx,by)){by=y+6;bx=x+14;if(hit(bx,by))continue}}R.push([bx,by,w+16]);ctx.fillStyle='rgba(11,42,58,.9)';ctx.beginPath();ctx.roundRect?ctx.roundRect(bx,by,w+16,24,8):ctx.rect(bx,by,w+16,24);ctx.fill();ctx.fillStyle='#F4EEE2';ctx.textAlign='left';ctx.fillText(s.name,bx+8,by+16.5)}}}
+function drawPick(){const q=CAND&&CAND.ll;if(!(PLANNER&&q))return;const[x,y]=toPx(q[0],q[1]);ctx.beginPath();ctx.arc(x,y,10,0,7);ctx.fillStyle='#FFD7A8';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#0E2A38';ctx.stroke()}
+function drawVeh(){if(!VEH)return;const M=MODES[VEH.m];const[x,y]=toPx(VEH.pos[0],VEH.pos[1]);ctx.beginPath();ctx.arc(x,y+3,23,0,7);ctx.fillStyle='rgba(0,0,0,.35)';ctx.fill();ctx.beginPath();ctx.arc(x,y,23,0,7);ctx.fillStyle=M.c;ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#F4EEE2';ctx.stroke();
+ ctx.save();ctx.translate(x,y);if(M.ic==='plane')ctx.rotate(VEH.ang||0);ctx.translate(-13,-13);ctx.scale(26/24,26/24);ctx.fillStyle='#0E2A38';ICONP[M.ic].forEach(p=>ctx.fill(p));ctx.restore()}
+let TRAILS=[],LIVE=null,VEH=null,pinUpto=0;
+function draw(){ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#0A2230';ctx.fillRect(0,0,W,H);drawTiles();ctx.fillStyle=VIGN;ctx.fillRect(0,0,W,H);
+ drawLabels();if(GHOST.length)for(const g of GHOST)drawLine(g,{w:1.2,line:'rgba(255,255,255,.5)',dash:[1.2,2.4]});for(const s of TRAILS)drawLine(segPts(s),MODES[s.m]);if(LIVE)drawLine(LIVE.pts,MODES[LIVE.m]);drawPins();drawPick();drawVeh()}
+let lastEvict=0;function loop(now){if(dirty){dirty=false;draw()}if(now-lastEvict>2000){lastEvict=now;evict()}requestAnimationFrame(loop)}
+
+// ---------- camera ----------
+function focusFor(card){if(PLANNER)return SMALL?{l:0,r:0,t:60,b:Math.round(innerHeight*.62)+10}:{l:440,r:0,t:70,b:40};if(SMALL){const lt=card?60:($('leg').offsetHeight||150)+70;const cb=card?($('card').offsetHeight||260)+90:100;return{l:0,r:0,t:lt,b:cb}}return{l:450,r:0,t:70,b:100}}
+function camFor(pts,maxZ,card){const f=focusFor(card);let x0=1,x1=0,y0=1,y1=0;pts.forEach(([lat,lon])=>{const x=mx(lon),y=my(lat);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)});
+ const aw=Math.max(120,W-f.l-f.r-100),ah=Math.max(120,H-f.t-f.b-80);const z=Math.min(maxZ||10,Math.log2(Math.min(aw/((x1-x0)*256||1e-9),ah/((y1-y0)*256||1e-9))));
+ return{x:(x0+x1)/2,y:(y0+y1)/2,z,fx:(f.l+(W-f.l-f.r)/2)/W,fy:(f.t+(H-f.t-f.b)/2)/H}}
+function regionPts(i){const s=STOPS[i],r=REG[i]||.3;if(s.home){const a=STOPS.filter(s=>DEF[s.id]).map(s=>s.ll);return a.length?a:STOPS.map(s=>s.ll)}return[[s.ll[0]-r,s.ll[1]-r*1.2],[s.ll[0]+r,s.ll[1]+r*1.2]]}
+const stopView=i=>camFor(regionPts(i),STOPS[i].home?6:11,true);
+// one continuous camera path per segment: starts at A, zooms out as far as the distance needs while following the vehicle, lands at E
+function makePlan(s,A,E){const pts=segPts(s),cl=cumLen(pts),total=cl[cl.length-1]||1;const F=camFor(pts,11,false);const air=s.m==='plane';const zf=Math.min(A.z,E.z,F.z+(air?-.25:1.3)),fw=air?.55:.15;// flights zoom out for the big picture, ground legs stay close
+ const raw=s.m==='plane'?clamp(7000+total*55,7000,11000):s.m==='small'?6000:(s.m==='boat'||s.m==='ferry'||s.m==='sail')?clamp(5500+total*2500,5500,8000):clamp(6000+total*500,6000,10000);
+ const prog=k=>k<.1?(k/.1)*(k/.1)*.05:k>.9?1-((1-k)/.1)*((1-k)/.1)*.05:.05+(k-.1)/.8*.9;
+ const posAt=k=>{const target=prog(k)*total;let lo=0,hi=cl.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(cl[m]<target)lo=m;else hi=m}const a=pts[lo],b=pts[hi],sl=(cl[hi]-cl[lo])||1;return{pos:lerp(a,b,clamp((target-cl[lo])/sl,0,1)),idx:lo,a,b}};
+ const camAt=k=>{const o=Math.pow(Math.sin(Math.PI*clamp(k,0,1)),.75),s1=ss(k);const zb=A.z+(E.z-A.z)*s1;const z=zb+(zf-zb)*o;
+  const v=posAt(k).pos;const vx=mx(v[1]),vy=my(v[0]);let x=vx+(F.x-vx)*o*fw,y=vy+(F.y-vy)*o*fw;
+  const a0=1-ss(k/.18),a1=ss((k-.82)/.18);x+=(A.x-x)*a0;y+=(A.y-y)*a0;x+=(E.x-x)*a1;y+=(E.y-y)*a1;
+  const c={x,y,z,fx:A.fx+(E.fx-A.fx)*s1,fy:A.fy+(E.fy-A.fy)*s1};
+  // keep the vehicle in view
+  const S=scale(c),f=focusFor(false),px=(vx-c.x)*S+c.fx*W,py=(vy-c.y)*S+c.fy*H,m=70;
+  if(px<f.l+m)c.x-=(f.l+m-px)/S;else if(px>W-m)c.x+=(px-(W-m))/S;if(py<f.t+m)c.y-=(f.t+m-py)/S;else if(py>H-f.b-m)c.y+=(py-(H-f.b-m))/S;return c};
+ return{pts,raw,posAt,camAt}}
+function prefetchLeg(i){if(!LEGS[i])return;let A=stopView(i-1);const legs=LEGS[i];legs.forEach((s,j)=>{const E=j===legs.length-1?stopView(i):(()=>{const p=s.p[s.p.length-1];const c=camFor([[p[0]-.3,p[1]-.35],[p[0]+.3,p[1]+.35]],11,false);return c})();const pl=makePlan(s,A,E);for(let k=0;k<=1.0001;k+=1/24)prefetchCam(pl.camAt(k),3-k);prefetchCam(E,3);A=E})}
+let camAnim=null;
+function animateCam(target,dur){return new Promise(res=>{const a={...cam};const t0=performance.now();const tok=Symbol();camAnim=tok;const d=T(dur||1600);
+ const st=now=>{if(camAnim!==tok)return res();const k=Math.min(1,(now-t0)/d),e=ss(k),o=Math.sin(Math.PI*k)*Math.min(1.2,Math.hypot(target.x-a.x,target.y-a.y)*scale(a)/W*.6);
+  cam.x=a.x+(target.x-a.x)*e;cam.y=a.y+(target.y-a.y)*e;cam.z=a.z+(target.z-a.z)*e-o;cam.fx=a.fx+(target.fx-a.fx)*e;cam.fy=a.fy+(target.fy-a.fy)*e;dirty=true;if(k<1)requestAnimationFrame(st);else res()};requestAnimationFrame(st)})}
+
+// ---------- panels ----------
+function showLeg(i,j){const s=LEGS[i][j],M=MODES[s.m];$('lIc').style.background=M.c;$('lIc').innerHTML=svgIc(M.ic);$('lKind').textContent=M.name+(LEGS[i].length>1?` · del ${j+1} av ${LEGS[i].length}`:'');$('lTitle').textContent=s.t;
+ $('lFacts').innerHTML='';[['Bokat',s.booked?'✓ '+s.booked:''],['Restid',s.d],['Pris',s.pr]].forEach(([k,v])=>{if(!v)return;const d=document.createElement('div');d.className='fact';const b=document.createElement('b');b.textContent=k;d.appendChild(b);d.appendChild(document.createTextNode(v));$('lFacts').appendChild(d)});
+ if(s.how){$('lHow').style.display='';$('lHow').innerHTML=s.how}else $('lHow').style.display='none';
+ $('lSteps').innerHTML=LEGS[i].length>1?LEGS[i].map((_,k)=>`<i class="${k<j?'done':k===j?'on':''}"></i>`).join(''):'';$('leg').classList.add('show')}
+function hideLeg(){$('leg').classList.remove('show')}
+function showCard(i){const s=STOPS[i];$('cPlan').hidden=!s.home;$('cImg').parentNode.style.display='none';$('cEye').textContent=s.eye;$('cHand').textContent=s.hand;$('cTitle').textContent=s.name;$('cLead').textContent=s.lead;
+ $('cMust').innerHTML='';s.must.forEach(m=>{const li=document.createElement('li');li.textContent=m;$('cMust').appendChild(li)});
+ const leg=LEGS[i];if(leg){$('cRoute').style.display='';$('cRoute').textContent='Hit: '+leg.map(x=>MODES[x.m].name+' '+x.d.replace(/^ca /,'')).join(' → ')}else $('cRoute').style.display='none';$('card').classList.add('show')}
+function hideCard(){$('card').classList.remove('show')}
+
+// ---------- full-screen photo scene ----------
+const PW=()=>bucket(Math.min(3840,innerWidth*Math.min(devicePixelRatio||1,2)*1.1));
+let cycleT=null,imgs=[],sceneK=0;const PRE=new Set();
+function preload(i){(MEDIA[i]&&MEDIA[i].g||[]).forEach(x=>{const u=fp(x[0],PW());if(PRE.has(u))return;PRE.add(u);const im=new Image();im.src=u})}
+function showPhoto(i,k){const g=MEDIA[i].g;k=((k%g.length)+g.length)%g.length;imgs.forEach((im,j)=>{im.classList.toggle('on',j===k);if(j===k){im.style.animation='none';void im.offsetWidth;im.style.animation=''}});
+ const x=g[k];$('sCap').textContent=x[2];$('sCred').innerHTML='';const a=document.createElement('a');if(/^(photos\/)/.test(x[0])){a.textContent='Vår bild'}else{a.href=/^https?:/.test(x[0])?x[0]:fpage(x[0]);a.target='_blank';a.rel='noopener';a.textContent=(x[1]?'Foto: '+x[1]+' · ':'')+'Wikimedia Commons'}$('sCred').appendChild(a);
+ [...$('thumbs').children].forEach(b=>b.classList.toggle('on',b.dataset.k==String(k)));sceneK=k}
+function showScene(i){const g=(MEDIA[i]&&MEDIA[i].g)||[];if(!g.length)return;clearInterval(cycleT);imgs.forEach(im=>im.remove());imgs=[];$('thumbs').innerHTML='';
+ g.forEach((x,k)=>{const im=document.createElement('img');im.className='ph';im.alt=x[2];im.decoding='async';im.src=fp(x[0],PW());im.onerror=()=>{im.remove();const b=$('thumbs').querySelector(`[data-k="${k}"]`);if(b)b.remove()};$('stage').insertBefore(im,$('sCap'));imgs.push(im);
+  const b=document.createElement('button');b.type='button';b.dataset.k=String(k);b.setAttribute('aria-label',x[2]);b.innerHTML='<img alt=""><span></span>';b.querySelector('img').src=fp(x[0],330);b.querySelector('span').textContent=x[2];b.onclick=()=>{extraHold=true;showPhoto(i,k);restartCycle(i)};$('thumbs').appendChild(b)});
+ showPhoto(i,0);restartCycle(i);$('scene').classList.add('show');document.body.classList.add('at')}
+function restartCycle(i){clearInterval(cycleT);cycleT=setInterval(()=>{if(!PAUSED)showPhoto(i,sceneK+1)},T(6500))}
+function hideScene(){$('scene').classList.remove('show');document.body.classList.remove('at');clearInterval(cycleT)}
+
+// dots + legend
+function buildDots(){$('dots').innerHTML='';STOPS.forEach((s,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',(i+1)+'. '+s.name);b.title=s.name;b.onclick=()=>{if(PLANNER)closePlanner();jump(i)};$('dots').appendChild(b)})}
+buildRoute();buildDots();
+function updDots(k){[...$('dots').children].forEach((b,i)=>{b.classList.toggle('on',i===k);b.classList.toggle('done',i<k)});const on=$('dots').children[k];if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest',inline:'center'})}
+['plane','bus','boat','train','car'].forEach(k=>{const d=document.createElement('span');d.innerHTML=`<i style="background:${MODES[k].c}"></i>`;d.appendChild(document.createTextNode(MODES[k].name));$('legend').appendChild(d)});
+
+// ---------- playback ----------
+let cur=0,playing=false,token=0,holdT=null,extraHold=false;
+// a clock that stands still while the film is paused
+let PAUSED=true,pauseT0=performance.now(),pausedAcc=0;
+const clock=()=>(PAUSED?pauseT0:performance.now())-pausedAcc;
+function setPaused(p){document.body.classList.toggle('paused',p);if(p===PAUSED)return;if(p)pauseT0=performance.now();else pausedAcc+=performance.now()-pauseT0;PAUSED=p}
+const wait=ms=>new Promise(r=>{const end=clock()+ms;const tick=()=>{if(clock()>=end)r();else holdT=setTimeout(tick,120)};tick()});
+const pwait=wait;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function trailsUpTo(k){TRAILS=[];for(let i=1;i<=k;i++)(LEGS[i]||[]).forEach(s=>TRAILS.push(s));dirty=true}
+function runSeg(s,A,E,tk){return new Promise(res=>{const pl=makePlan(s,A,E),dur=T(pl.raw),t0=clock();camAnim=null;VEH={m:s.m,pos:pl.pts[0],ang:0};LIVE={m:s.m,pts:[pl.pts[0]]};
+ const step=()=>{if(tk!==token){LIVE=null;VEH=null;dirty=true;return res()}const k=Math.min(1,(clock()-t0)/dur);const P=pl.posAt(k);
+  Object.assign(cam,pl.camAt(k));VEH.pos=P.pos;const pa=toPx(P.a[0],P.a[1]),pb=toPx(P.b[0],P.b[1]);if(pb[0]!==pa[0]||pb[1]!==pa[1])VEH.ang=Math.atan2(pb[1]-pa[1],pb[0]-pa[0])+Math.PI/2;
+  LIVE.pts=pl.pts.slice(0,P.idx+1);LIVE.pts.push(P.pos);dirty=true;if(k<1)requestAnimationFrame(step);else{LIVE=null;TRAILS.push(s);res()}};requestAnimationFrame(step)})}
+async function playLeg(i){const tk=++token;cur=i;clearTimeout(holdT);hideCard();hideScene();updDots(i);pinUpto=i-1;trailsUpTo(i-1);preload(i);prefetchLeg(i);
+ const legs=LEGS[i];await pwait(T(700));if(tk!==token)return;
+ for(let j=0;j<legs.length;j++){if(tk!==token)return;showLeg(i,j);const s=legs[j];const A={...cam};
+  const E=j===legs.length-1?stopView(i):(()=>{const p=s.p[s.p.length-1];return camFor([[p[0]-.3,p[1]-.35],[p[0]+.3,p[1]+.35]],11,false)})();
+  await runSeg(s,A,E,tk);if(tk!==token)return;if(j<legs.length-1)await pwait(T(s.how?2200:900))}
+ if(tk!==token)return;VEH=null;dirty=true;await arrive(i,tk,true)}
+async function arrive(i,tk,flown){showCard(i);if(!flown)await animateCam(stopView(i),2200);else{await sleep(T(legHasHow(i)?2200:900));hideLeg()}if(tk!==token)return;hideLeg();pinUpto=i;dirty=true;
+ prefetchLeg(i+1);preload(i+1);
+ if(STOPS[i].home){showWhole(true);setPlaying(false);return}
+ await sleep(T(1400));if(tk!==token)return;showScene(i);if(STOPS[i].end){setPlaying(false);return}
+ extraHold=false;await wait(T(26000));while(tk===token&&extraHold){extraHold=false;await wait(T(12000))}if(tk===token)playLeg(cur+1)}
+const legHasHow=i=>{const l=LEGS[i];return l&&l[l.length-1].how};
+function jump(i){const tk=++token;cur=i;clearTimeout(holdT);VEH=null;LIVE=null;hideLeg();hideCard();hideScene();updDots(i);trailsUpTo(i);pinUpto=i-1;preload(i);prefetchCam(stopView(i),9);arrive(i,tk,false)}
+function setPlaying(p){playing=p;setPaused(!p);$('play').setAttribute('aria-label',p?'Pausa':'Spela');$('playIc').innerHTML=p?'<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>':'<path d="M7 5v14l12-7z"/>'}
+$('play').onclick=()=>{if(PLANNER){closePlanner();setPlaying(true);jump(0);return}if(playing)setPlaying(false);else{setPlaying(true);if(STOPS[cur].home)jump(0)}};
+$('next').onclick=()=>{if(cur>=STOPS.length-1)return;if(playing)playLeg(cur+1);else jump(cur+1)};
+$('prev').onclick=()=>{if(cur>0)jump(cur-1)};
+const SPEEDS=[[1,'lugnt'],[1.5,'långsamt'],[.65,'snabbt']];let si=0;
+$('speed').onclick=()=>{si=(si+1)%SPEEDS.length;SPEED=SPEEDS[si][0];$('speed').textContent='Tempo: '+SPEEDS[si][1]};
+addEventListener('keydown',e=>{if(!$('intro').classList.contains('hide')||PLANNER)return;if(e.key==='ArrowRight'){e.preventDefault();$('next').click()}else if(e.key==='ArrowLeft'){e.preventDefault();$('prev').click()}else if(e.key===' '){e.preventDefault();$('play').click()}});
+addEventListener('resize',resize);
+
+// ---------- preload: base pyramid over the whole route + the first legs ----------
+let loaded=0,need=0;
+function prog(){const p=need?Math.min(1,loaded/need):1;const b=$('loadbar');if(b)b.style.width=Math.round(p*100)+'%';const l=$('loadtxt');if(l)l.textContent=p<1?'Laddar satellitkartan … '+Math.round(p*100)+' %':'Kartan är laddad ✓'}
+resize();
+cam=stopView(0);
+(()=>{const bb=[[66,5],[0,115]];for(let z=2;z<=5;z++){const n=1<<z;const x0=Math.floor(mx(bb[0][1])*n),x1=Math.floor(mx(bb[1][1])*n),y0=Math.floor(my(bb[0][0])*n),y1=Math.floor(my(bb[1][0])*n);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){want(z,x,y,10-z);need++}}
+ prefetchCam(cam,9);prefetchLeg(1);need=TILES.size;prog()})();
+requestAnimationFrame(loop);
+loadState();buildRoute();buildDots();
+// ---------- planner mode ----------
+const kr=n=>Math.round(n/100)*100;const fk=n=>kr(n).toLocaleString('sv-SE').replace(/ /g,' ')+' kr';
+const fh=h=>{h=Math.round(h*2)/2;return String(h).replace('.',',')+' h'};
+const ICO={bus:'🚌',fly:'✈️'};const LBL=(k,v)=>(OPTS[k].lb||{bus:['🚌','Buss/bil'],fly:['✈️','Flyg']})[v];
+function showWhole(anim){TRAILS=[];LEGS.forEach(l=>l&&l.forEach(s=>TRAILS.push(s)));pinUpto=STOPS.length-1;VEH=null;LIVE=null;dirty=true;
+ let pts=STOPS.filter(s=>DEF[s.id]).map(s=>s.ll);if(!pts.length)pts=STOPS.filter(s=>s.id!=='arn'&&!s.home).map(s=>s.ll);if(!pts.length)pts=STOPS.map(s=>s.ll);
+ const c=camFor(pts.concat([[pts[0][0]+.8,pts[0][1]],[pts[pts.length-1][0]-.8,pts[pts.length-1][1]]]),7.5,false);prefetchCam(c,9);if(anim)animateCam(c,1100);else{Object.assign(cam,c);dirty=true}}
+function openPlanner(){USERCAM=false;token++;camAnim=null;setPlaying(false);clearTimeout(holdT);hideLeg();hideCard();hideScene();$('intro').classList.add('hide');PLANNER=true;document.body.classList.add('planning');$('planner').classList.add('show');renderPlanner();showWhole(true)}
+function closePlanner(){PLANNER=false;document.body.classList.remove('planning');$('planner').classList.remove('show');dirty=true}
+function segOpt(key,v){const o=OPTS[key];const ls=(o&&o[v])||[];return{h:sh(ls),c:ls.reduce((x,l)=>x+2*(l.kr||0),0)}}
+function segRow(key){if(!OPTS[key])return '';const[a,b]=key.split('>');const cur=PLAN.alt[key]||OPTS[key].def;return `<div class="pseg"><span class="pk">${esc(baseOf(a).name)} → ${esc(baseOf(b).name)}</span><div class="seg2">`+['bus','fly'].map(v=>{const o=segOpt(key,v);return `<button type="button" data-seg="${key}" data-v="${v}" class="${cur===v?'on':''}">${LBL(key,v).join(' ')} ${fh(o.h)}<small>${o.c?fk(o.c)+' för två':'–'}</small></button>`}).join('')+`</div></div>`}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const OPEN=new Set();let PICK=false,PICKLL=null,CAND=null,FLASH='',RES=[],QT=null,LASTQ='';
+function nearestAfter(ll){let best='arn',bd=1e9;for(let i=0;i<STOPS.length-1;i++){const a=STOPS[i],b=STOPS[i+1];if(a.id==='arn')continue;const al=a.ll;const d=b.home?km(al,ll):km(al,ll)+km(ll,b.ll)-km(al,b.ll);if(d<bd){bd=d;best=a.id}}return best}
+function actsHtml(id){const A=actOf(id),on=A.filter(x=>x.on).length;return `<details class="pa" data-oid="${id}" ${OPEN.has(id)?'open':''}><summary>Aktiviteter · ${on} av ${A.length} valda</summary>`+
+ A.map(x=>x.own?`<div class="pa1 own"><span>★ ${esc(x.t)}</span><em>${x.kr?fk(x.kr):'–'}</em><button type="button" class="pdel" data-delact="${id}" data-j="${x.j}" aria-label="Ta bort">×</button></div>`
+  :`<label class="pa1"><input type="checkbox" data-act="${id}" data-i="${x.i}" ${x.on?'checked':''}><span>${esc(x.t)}</span><em>${x.kr?fk(x.kr):'gratis'}</em></label>`).join('')+
+ `<form class="padd" data-addact="${id}"><input name="t" maxlength="80" placeholder="Lägg till, t.ex. ett tips från en vän" required><input name="kr" type="number" min="0" step="50" placeholder="kr för två"><button type="submit">Lägg till</button></form></details>`}
+function resHtml(){return RES.map((r,i)=>`<li><button type="button" data-res="${i}"><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></button></li>`).join('')}
+function candHtml(){if(!CAND)return '';const left=MAXD-ROUTE.days;return `<div class="pcand"><p class="pk">Valt ställe</p><input id="cName" maxlength="60" value="${esc(CAND.name)}" aria-label="Namn på stället">
+ <label class="pafter">Efter <select id="pAfter">${STOPS.filter(s=>s.id!=='home').map(s=>`<option value="${s.id}" ${CAND.after===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
+ ${left<1?`<p class="pwarn">Ni har inga dagar kvar – hemresan är 17 jan – ta bort en natt någonstans först.</p>`:''}
+ <div class="pbtns"><button type="button" class="start" id="cAdd" ${left<1?'disabled':''}>Lägg till (${Math.min(2,Math.max(1,left))} ${Math.min(2,Math.max(1,left))===1?'natt':'nätter'})</button><button type="button" class="pill" id="cCancel">Avbryt</button></div></div>`}
+function renderPlanner(){const T=ROUTE;const over=T.days-MAXD;const[hx,hm2]=dt(T.days);
+ const usedAt={};LEGS.forEach((l,n)=>{if(l&&l.used)usedAt[n]=l.used});
+ const pos={};STOPS.forEach((s,n)=>pos[s.id]=n);const[dx,dm]=dt(0);
+ let h=`<header class="ph"><div><p class="eyebrow">Planeringsläge</p><h2>Planera resan</h2></div><button type="button" class="px" id="pClose" aria-label="Stäng">×</button></header>
+ <p class="phelp">Bocka ur stopp eller aktiviteter ni vill skippa, ändra nätter och välj buss eller flyg. Sök och lägg till egna resmål längst ned.</p>
+ <div class="psum">
+  <div class="pbig"><b>${fk(T.total)}</b><span>för två · ${fk(T.total/2)} per person</span></div>
+  <div class="pdays ${over>0?'bad':'ok'}"><b>${T.days+1} av ${MAXD+1} dagar</b><span>${dx} ${dm} → ${hx} ${hm2} · ${over>0?over+(over===1?' dag':' dagar')+' för mycket – hemresan är 17 jan':over===0?'går jämnt ut till 17 jan':(-over)+(over===-1?' dag':' dagar')+' kvar till 17 jan'}</span><div class="pbar"><i style="width:${Math.min(100,T.days/MAXD*100)}%"></i></div></div>
+  <div class="pbook"><b>✓ Bestämt</b><ul><li><span>29 dec</span>Köpenhamn → Phuket</li><li><span>17 jan</span>Phuket → Arlanda</li></ul><small>Phuket, Koh Lanta och Krabi är er plan. Resten är förslag. Långflygen ingår inte i summan.</small></div>
+  <p class="pbr">Transport ${fk(T.transport)} · Boende & aktiviteter ${fk(T.stay)} · Mat ${fk(T.food)} · Buffert ${fk(T.other)}</p>
+  <p class="pbr">Restid: ✈️ ${fh(T.fly)} · 🚐 ${fh(T.bus)} · 🚗 ${fh(T.car)} · ⛵ ${fh(T.boat)}</p>
+  <div class="pbtns"><button type="button" class="start" id="pPlay">Spela den här rutten ▶</button><button type="button" class="pill" id="pCopy">Kopiera länk</button><button type="button" class="pill" id="pReset">Återställ</button></div>
+  <p class="pmsg ${FLASH?'warn':''}" id="pMsg" aria-live="polite">${esc(FLASH)}</p>
+ </div><ol class="plist">`;FLASH='';
+ h+=`<li class="pfix">✈️ Avresa Köpenhamn · ${dx} ${dm}</li>`;if(usedAt[1])usedAt[1].forEach(k=>h+=segRow(k));
+ effIds().forEach(id=>{if(id==='arn'||id==='home')return;const on=isOn(id),b=baseOf(id),n=pos[id];const s=on?STOPS[n]:null;const nn=nights(id),cu=!!b.custom;
+  h+=`<li class="pst ${on?'':'off'} ${cu?'cust':''}">`+(cu?`<div class="pl"><button type="button" class="pdel" data-delstop="${id}" aria-label="Ta bort ${esc(b.name)}">×</button><span><b>${esc(b.name)}</b><small>${span(s.from,s.to)} · eget tillägg</small></span></div>`
+   :`<label class="pl"><input type="checkbox" data-id="${id}" ${on?'checked':''} ><span><b>${b.name}</b><small>${on?span(s.from,s.to):(PLAN0.off.includes(id)?'valfritt tillägg':'bortvald')}${PLANNED.includes(id)?' · <span class="bk">✓ er plan</span>':''}</small></span></label>`)+
+   `<div class="pn"><button type="button" data-n="${id}" data-d="-1" ${!on||nn<=(MINN[id]||1)?'disabled':''} aria-label="En natt mindre">−</button><span>${nn} n</span><button type="button" data-n="${id}" data-d="1" ${!on||T.days>=MAXD?'disabled':''} aria-label="En natt mer">+</button></div>
+   <span class="pc">${on?fk(s.cost):''}</span>${on?actsHtml(id):''}</li>`;
+  if(on&&usedAt[n+1])usedAt[n+1].forEach(k=>h+=segRow(k))});
+ h+=`<li class="pfix">✈️ Hem till Arlanda · ${hx} ${hm2}</li></ol>
+ <div class="pnew"><h3>Lägg till resmål</h3>
+  <input id="pSearch" type="search" autocomplete="off" placeholder="Sök ställe – t.ex. Koh Phi Phi, Pai, Hua Hin" value="${esc(LASTQ)}" aria-label="Sök ställe">
+  <ul class="pres" id="pRes">${resHtml()}</ul>
+  <div class="pchips"><span class="pk">Förslag:</span>${PRESETS.map((p,i)=>`<button type="button" class="chip" data-preset="${i}">${esc(p[0])}</button>`).join('')}<button type="button" class="chip pickc ${PICK?'on':''}" id="pPick">📍 Välj på kartan</button></div>
+  <p class="phint" id="pHint">${PICK&&!CAND?'Klicka på kartan där stället ligger – zooma gärna in först.':''}</p>
+  <div id="pCand">${candHtml()}</div></div>
+ <p class="fine">Kostnad per stopp = aktiviteter, boende och mat för två. Transport räknas i summan överst. Boende, mat, aktiviteter, restider och priser är uppskattningar – kolla flygbolagen innan ni bokar.</p>`;
+ const sc=$('planner').scrollTop;$('planner').innerHTML=h;$('planner').scrollTop=sc;
+ $('planner').querySelectorAll('details.pa').forEach(d=>d.addEventListener('toggle',()=>{d.open?OPEN.add(d.dataset.oid):OPEN.delete(d.dataset.oid)}))}
+function replan(keep){buildRoute();saveState();cur=0;buildDots();updDots(-1);renderPlanner();if(keep||USERCAM){TRAILS=[];LEGS.forEach(l=>l&&l.forEach(s=>TRAILS.push(s)));pinUpto=STOPS.length-1;dirty=true}else showWhole(true)}
+function replanQuiet(){if(FOLLOW)return;if(PLANNER){buildRoute();renderPlanner();TRAILS=[];LEGS.forEach(l=>l&&l.forEach(s=>TRAILS.push(s)));pinUpto=STOPS.length-1;dirty=true}else if(!VEH){buildRoute();trailsUpTo(cur);pinUpto=Math.min(pinUpto,STOPS.length-1);dirty=true}}
+// every change that could make the trip longer must fit before the flight home
+function change(fn,keep){const before=JSON.stringify(PLAN),d0=ROUTE.days;fn();buildRoute();if(ROUTE.days>MAXD&&ROUTE.days>d0){PLAN=JSON.parse(before);buildRoute();FLASH=`Det ryms inte – hemresan är 17 januari. Ta bort en natt eller ett stopp någonstans först.`;renderPlanner();return}replan(keep)}
+function chooseCand(name,ll){CAND={name,ll,after:nearestAfter(ll)};PICK=false;renderPlanner();const c=$('pCand');if(c&&c.scrollIntoView)c.scrollIntoView({block:'nearest'});dirty=true}
+function search(q){LASTQ=q;clearTimeout(QT);if(q.trim().length<3){RES=[];$('pRes').innerHTML='';return}
+ QT=setTimeout(()=>{fetch('https://photon.komoot.io/api/?limit=6&lang=en&lat=11&lon=100&q='+encodeURIComponent(q.trim())).then(r=>r.json()).then(j=>{if(LASTQ!==q)return;
+  RES=(j.features||[]).map(f=>{const p=f.properties||{};return{name:p.name||p.city||q,sub:[p.city&&p.city!==p.name?p.city:'',p.state,p.country].filter(Boolean).join(', '),ll:[f.geometry.coordinates[1],f.geometry.coordinates[0]]}});
+  const el=$('pRes');if(el)el.innerHTML=RES.length?resHtml():'<li class="pk">Hittade inget – prova ett annat namn eller välj på kartan.</li>'}).catch(()=>{const el=$('pRes');if(el)el.innerHTML='<li class="pk">Sökningen svarar inte just nu – välj på kartan i stället.</li>'})},350)}
+$('planner').addEventListener('input',e=>{if(e.target.id==='pSearch')search(e.target.value);if(e.target.id==='cName'&&CAND)CAND.name=e.target.value});
+$('planner').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='pClose'){closePlanner();jump(0);return}
+ if(b.id==='pPlay'){closePlanner();setPlaying(true);jump(0);return}
+ if(b.id==='pReset'){PLAN=JSON.parse(JSON.stringify(PLAN0));CAND=null;replan();return}
+ if(b.id==='pCopy'){const u=location.origin+location.pathname+'#plan='+encodeURIComponent(JSON.stringify(PLAN));const done=()=>{const m=$('pMsg');if(m)m.textContent='Länken är kopierad – skicka den så ser andra er version.'};
+  if(navigator.clipboard)navigator.clipboard.writeText(u).then(done,()=>{const m=$('pMsg');if(m)m.textContent=u});else{const m=$('pMsg');if(m)m.textContent=u}return}
+ if(b.dataset.res){const r=RES[+b.dataset.res];if(r)chooseCand(r.name,r.ll);return}
+ if(b.dataset.preset){const p=PRESETS[+b.dataset.preset];chooseCand(p[0],p[1]);return}
+ if(b.id==='pPick'){PICK=!PICK;CAND=null;renderPlanner();return}
+ if(b.id==='cCancel'){CAND=null;PICK=false;PICKLL=null;renderPlanner();dirty=true;return}
+ if(b.id==='cAdd'&&CAND){const name=(CAND.name||'').trim()||'Eget ställe',ll=CAND.ll,after=$('pAfter').value,left=MAXD-ROUTE.days;if(left<1)return;
+  change(()=>{PLAN.custom=PLAN.custom||[];let i=1;while(PLAN.custom.some(c=>c.id==='c'+i))i++;const id='c'+i;PLAN.custom.push({id,name:name.slice(0,60),ll,after});PLAN.n[id]=Math.min(2,left)});CAND=null;PICKLL=null;LASTQ='';RES=[];return}
+ if(b.dataset.delact){const id=b.dataset.delact;const a=PLAN.acts[id];a.add.splice(+b.dataset.j,1);replan(true);return}
+ if(b.dataset.delstop){const id=b.dataset.delstop,c=PLAN.custom.find(x=>x.id===id);PLAN.custom=PLAN.custom.filter(x=>x.id!==id);PLAN.custom.forEach(x=>{if(x.after===id)x.after=c.after});delete PLAN.n[id];if(PLAN.acts)delete PLAN.acts[id];replan();return}
+ if(b.dataset.seg){PLAN.alt[b.dataset.seg]=b.dataset.v;change(()=>{},true);return}
+ if(b.dataset.n){const id=b.dataset.n;change(()=>{PLAN.n[id]=Math.max(MINN[id]||1,Math.min(21,nights(id)+(+b.dataset.d)))},true);return}});
+$('planner').addEventListener('submit',e=>{e.preventDefault();const f=e.target;
+ if(f.dataset.addact){const id=f.dataset.addact,t=f.t.value.trim();if(!t)return;PLAN.acts=PLAN.acts||{};const a=PLAN.acts[id]=PLAN.acts[id]||{off:[],add:[]};a.add=a.add||[];a.add.push({t:t.slice(0,80),kr:Math.max(0,+f.kr.value||0)});OPEN.add(id);replan(true);return}});
+$('planner').addEventListener('keydown',e=>{if(e.target.id==='pSearch'&&e.key==='Enter'){e.preventDefault();if(RES[0])chooseCand(RES[0].name,RES[0].ll)}});
+$('planner').addEventListener('change',e=>{const c=e.target;
+ if(c.id==='pDep'){if(/^\d{4}-\d\d-\d\d$/.test(c.value)){PLAN.dep=c.value;replan(true)}return}
+ if(c.id==='pAfter'&&CAND){CAND.after=c.value;return}
+ if(c.dataset&&c.dataset.act){const id=c.dataset.act,i=+c.dataset.i;PLAN.acts=PLAN.acts||{};const a=PLAN.acts[id]=PLAN.acts[id]||{off:[],add:[]};a.off=(a.off||[]).filter(x=>x!==i);if(!c.checked)a.off.push(i);replan(true);return}
+ if(c.dataset&&c.dataset.id){const id=c.dataset.id;change(()=>{PLAN.off=PLAN.off.filter(x=>x!==id);if(!c.checked)PLAN.off.push(id)})}});
+// pan and zoom while planning
+const PT=new Map();let pinch=null,moved=false,USERCAM=false;
+function zoomAt(px,py,z){z=clamp(z,2,13);const S=scale(cam),wx=cam.x+(px-cam.fx*W)/S,wy=cam.y+(py-cam.fy*H)/S;cam.z=z;const S2=scale(cam);cam.x=wx-(px-cam.fx*W)/S2;cam.y=clamp(wy-(py-cam.fy*H)/S2,0.05,0.95);USERCAM=true;dirty=true}
+cv.addEventListener('pointerdown',e=>{if(!PLANNER)return;camAnim=null;try{cv.setPointerCapture(e.pointerId)}catch(_){}PT.set(e.pointerId,{x:e.clientX,y:e.clientY});if(PT.size===1)moved=false;if(PT.size===2){const[a,b]=[...PT.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,z:cam.z}}});
+cv.addEventListener('pointermove',e=>{const p=PT.get(e.pointerId);if(!p||!PLANNER)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+ if(PT.size===1){if(Math.abs(dx)+Math.abs(dy)>0){const S=scale(cam);cam.x-=dx/S;cam.y=clamp(cam.y-dy/S,0.05,0.95);USERCAM=true;dirty=true}}
+ else if(PT.size===2&&pinch){const[a,b]=[...PT.values()];const r=cv.getBoundingClientRect();zoomAt((a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top,pinch.z+Math.log2((Math.hypot(a.x-b.x,a.y-b.y)||1)/pinch.d));const S=scale(cam);cam.x-=dx/2/S;cam.y-=dy/2/S}
+ if(Math.abs(dx)+Math.abs(dy)>2)moved=true});
+const ptEnd=e=>{PT.delete(e.pointerId);if(PT.size<2)pinch=null};
+cv.addEventListener('pointerup',ptEnd);cv.addEventListener('pointercancel',ptEnd);
+cv.addEventListener('wheel',e=>{if(!PLANNER)return;e.preventDefault();camAnim=null;const r=cv.getBoundingClientRect();zoomAt(e.clientX-r.left,e.clientY-r.top,cam.z-e.deltaY*(e.ctrlKey?0.01:0.0022))},{passive:false});
+$('zIn').onclick=()=>{camAnim=null;zoomAt(W*(PLANNER&&!SMALL?0.65:0.5),SMALL?H*.2:H/2,cam.z+0.8)};
+$('zOut').onclick=()=>{camAnim=null;zoomAt(W*(PLANNER&&!SMALL?0.65:0.5),SMALL?H*.2:H/2,cam.z-0.8)};
+$('zFit').onclick=()=>{USERCAM=false;showWhole(true)};
+cv.addEventListener('click',e=>{if(!PLANNER||!PICK||moved)return;const r=cv.getBoundingClientRect(),S=scale(cam);const x=(e.clientX-r.left-cam.fx*W)/S+cam.x,y=(e.clientY-r.top-cam.fy*H)/S+cam.y;PICKLL=[Math.atan(Math.sinh(Math.PI*(1-2*y)))*180/Math.PI,x*360-180];chooseCand('Eget ställe',PICKLL);PICK=true;dirty=true});
+$('planBtn').onclick=()=>PLANNER?closePlanner():openPlanner();
+$('cPlan').onclick=openPlanner;
+$('introPlan').onclick=e=>{e.preventDefault();openPlanner()};
+
+
+// ---------- follow mode (?folj): the trip we have actually made, from journal.json ----------
+const FOLLOW=/[?&]folj(&|=|$)/.test(location.search),FDEMO=/[?&]demo(&|=|$)/.test(location.search);
+let GHOST=[],FREADY=null;
+const fspan=(a,b)=>{const x=new Date(a+'T12:00:00Z'),y=new Date(b+'T12:00:00Z');return x.getUTCMonth()===y.getUTCMonth()?x.getUTCDate()+'–'+y.getUTCDate()+' '+MON[y.getUTCMonth()]:fmtD(a)+'–'+fmtD(b)};
+const fmtD=s=>{const x=new Date(s+'T12:00:00Z');return x.getUTCDate()+' '+MON[x.getUTCMonth()]};
+const arcAll=p=>{let q=[];for(let i=1;i<p.length;i++)q=q.concat(arcPts(p[i-1],p[i],40));return q};
+let DEFP=null;// the original plan: its stops are used to route between places that are on it
+function defPlan(){if(DEFP)return DEFP;const keep=PLAN;PLAN=JSON.parse(JSON.stringify(PLAN0));buildRoute();DEFP=STOPS.filter(s=>s.id!=='arn'&&s.id!=='home').map(s=>({id:s.id,ll:s.ll}));PLAN=keep;return DEFP}
+function planId(pl){let best=null,bd=1e9;defPlan().forEach(s=>{const d=km(s.ll,pl.ll);if(d<bd){bd=d;best=s.id}});return bd<60?best:null}
+function followLegs(a,b){const ib=planId(b),ia=a?planId(a):null;const B=freePlace(b.place,b.ll);
+ if(!a){if(ib)return legsBetween('arn',ib,[]);return [OUTB()].concat(travel(HKTP,B,'f>'+b.place,[]))}
+ if(ia&&ib&&ia!==ib&&IDS.indexOf(ia)<IDS.indexOf(ib))return legsBetween(ia,ib,[]);
+ const A=freePlace(a.place,a.ll),t=travel(A,B,'f>'+b.place,[]);if(t.length)return t;
+ const d=km(a.ll,b.ll);return [L(d>300?'plane':'car',a.place+' → '+b.place,[a.ll,b.ll],'',d/600,'',0,{arc:d>300?1:0})]}
+function followBuild(j){const posts=(j.posts||[]).slice().sort((a,b)=>a.date<b.date?-1:1);const places=[];
+ posts.forEach(p=>{if(!p.ll)return;const last=places[places.length-1];if(last&&(last.place===p.place||km(last.ll,p.ll)<15)){last.posts.push(p);return}places.push({place:p.place,country:p.country,ll:p.ll,from:p.date,posts:[p]})});
+ if(j.now&&j.now.ll){const last=places[places.length-1];if(!last||km(last.ll,j.now.ll)>=15)places.push({place:j.now.place,country:j.now.country,ll:j.now.ll,from:j.now.since||j.updated,posts:[]})}
+ const plan=j.plan||[];const stops=[Object.assign({},BSTOPS[0],{id:'arn',eye:'Avresa · '+fmtD(j.trip.start)})],legs=[null],media=[{}],reg=[2.5];
+ places.forEach((pl,i)=>{const next=places[i+1],last=i===places.length-1;
+  const near=plan.find(s=>s.id!=='arn'&&s.id!=='home'&&km(s.ll,pl.ll)<60);let note='';
+  if(!near)note=' · nytt ställe – inte med i planen';else{const dd=Math.round((Date.parse(pl.from)-Date.parse(near.from))/864e5);if(dd>=2)note=' · '+dd+' dagar senare än planen';else if(dd<=-2)note=' · '+(-dd)+' dagar tidigare än planen'}
+  const ph=[];pl.posts.forEach(p=>(p.photos||[]).forEach(x=>ph.push([x.src,'',x.cap||p.title||pl.place])));
+  stops.push({id:'f'+i,ll:pl.ll,z:11,name:pl.place,eye:(last?'Här är vi nu · sedan ':'')+(next?fspan(pl.from,next.from):fmtD(pl.from))+note,
+   hand:(pl.posts[0]&&pl.posts[0].title)||(last?'Här är vi nu!':''),lead:pl.posts.map(p=>p.text).filter(Boolean).join(' '),must:pl.posts.slice(1).map(p=>p.title).filter(Boolean).slice(0,4),end:last});
+  legs.push(followLegs(i?places[i-1]:null,pl));media.push(ph.length?{g:ph}:{});reg.push(.25)});
+ STOPS=stops;LEGS=legs;MEDIA=media;REG=reg;
+ GHOST=[];plan.forEach(s=>(s.legs||[]).forEach(l=>GHOST.push(l.arc?arcAll(l.p):l.p)));return places.length}
+if(FOLLOW){document.body.classList.add('follow');
+ $('planBtn').style.display='none';document.querySelectorAll('a.pill[href="folj.html"]').forEach(a=>a.style.display='none');const hp=document.querySelector('a.pill[href="plan.html"]');if(hp){hp.textContent='Följ oss';hp.href='folj.html'+(FDEMO?'?demo':'')}
+ const fl=document.querySelector('a.pill[href="folj.html"]');if(fl)fl.remove();
+ const intro=$('intro');intro.querySelector('.eyebrow').textContent='Följ vår resa';intro.querySelector('h1').textContent='Vår resa hittills';
+ intro.querySelector('h1').nextElementSibling.textContent='Följ vägen vi har rest – med våra egna bilder från varje ställe. Den tunna streckade linjen är den ursprungliga planen, så ni ser var vi har ändrat oss.';
+ const back=$('introPlan');back.textContent='← Tillbaka till Följ oss';back.onclick=null;back.href='folj.html'+(FDEMO?'?demo':'');
+ FREADY=fetch((FDEMO?'journal-demo.json':'journal.json')+'?t='+Date.now()).then(r=>r.json()).then(j=>{
+  if(!(j.posts||[]).some(p=>p.ll)&&!(j.now&&j.now.ll)){ // trip not started yet: show the planned trip instead of an empty map
+   intro.querySelector('h1').innerHTML='Vår planerade resa';intro.querySelector('h1').nextElementSibling.textContent='Resan har inte börjat än – här är planen. När vi har åkt visar filmen i stället vägen vi faktiskt har rest, med våra egna bilder.';
+   $('start').textContent='Spela planen ▶';intro.querySelector('h1').nextElementSibling.insertAdjacentHTML('beforeend',' <a href="./?folj&demo" style="color:inherit;font-weight:700">Se ett exempel på hur det blir ›</a>');return}
+  const n=followBuild(j);buildDots();updDots(0);cam=stopView(0);dirty=true;prefetchLeg(1);
+  if(!n){$('start').textContent='Resan har inte börjat än';$('start').disabled=true}}).catch(()=>{$('start').textContent='Kunde inte ladda resan – ladda om sidan';$('start').disabled=true})}
+
+$('start').onclick=()=>{const go=()=>{$('intro').classList.add('hide');setPlaying(true);jump(0)};if(FREADY)FREADY.then(()=>{if(!$('start').disabled)go()});else go()};
+updDots(0);
+
+}
+</script>
+</body>
+</html>
