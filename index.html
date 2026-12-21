@@ -260,7 +260,7 @@ body.paused .stage .ph.on{animation-play-state:paused}
 </nav>
 
 <div class="intro" id="intro">
-<img alt="" style="object-position:22% 50%" src="https://commons.wikimedia.org/wiki/Special:FilePath/Beach_koh_rok_yai%2C_Thailand_-_Strand_%2820102055926%29.jpg?width=2000" onerror="this.remove()">
+<img alt="" style="object-position:22% 50%" src="https://commons.wikimedia.org/wiki/Special:FilePath/Beach_koh_rok_yai%2C_Thailand_-_Strand_%2820102055926%29.jpg?width=1920" onerror="if(this.dataset.t){this.remove()}else{this.dataset.t=1;const u=this.src;setTimeout(()=>{this.src=u+'&r=1'},2500)}">
 <div class="in">
 <p class="eyebrow">29 dec 2026 → 17 jan 2027</p>
 <h1>Thailand</h1>
@@ -276,7 +276,7 @@ body.paused .stage .ph.on{animation-play-state:paused}
 <script>
 {
 const $=id=>document.getElementById(id);
-const BUCKETS=[1280,1920,2560,3840];
+const BUCKETS=[1280,1920,3840];
 const bucket=w=>BUCKETS.find(b=>b>=w)||3840;
 const fp=(n,w=1920)=>/^(photos\/|https?:)/.test(n)?n:'https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(n.replace(/ /g,'_'))+'?width='+w;
 const fpage=n=>'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(n.replace(/ /g,'_'));

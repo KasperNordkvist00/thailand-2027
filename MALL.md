@@ -17,4 +17,4 @@ Kopiera alla filer till ett nytt repo och byt innehållet. Kartan, filmen, plane
 6. **README.md** och exemplen i `tools/add_post.py`.
 7. `node tools/check.js` testar allt och bygger om planen i journalfilerna. Ska sluta med `OK`.
 
-Bilder: välj landskap, klippor, tempel och solnedgångar. Undvik strandbilder med folk, särskilt som startbild och första bild per stopp.
+Bilder: välj landskap, klippor, tempel och solnedgångar. Undvik strandbilder med folk, särskilt som startbild och första bild per stopp. Använd bara Wikimedias standardbredder (330, 500, 960, 1280, 1920, 3840), andra bredder kan blockeras.
