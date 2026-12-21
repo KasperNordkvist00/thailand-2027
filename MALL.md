@@ -16,3 +16,5 @@ Kopiera alla filer till ett nytt repo och byt innehållet. Kartan, filmen, plane
 5. **journal-demo.json** – exempelinlägg. `journal.json` ska ha `posts: []` och `now: null`. Planen i båda byggs av skriptet nedan.
 6. **README.md** och exemplen i `tools/add_post.py`.
 7. `node tools/check.js` testar allt och bygger om planen i journalfilerna. Ska sluta med `OK`.
+
+Bilder: välj landskap, klippor, tempel och solnedgångar. Undvik strandbilder med folk, särskilt som startbild och första bild per stopp.
